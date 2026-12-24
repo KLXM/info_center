@@ -3,115 +3,48 @@
 namespace KLXM\InfoCenter\Widgets;
 
 use KLXM\InfoCenter\AbstractWidget;
+use KLXM\InfoCenter\InfoCenter;
+use KLXM\InfoCenter\Ui;
 use rex;
-use rex_sql;
-use rex_addon;
-use rex_url;
 use rex_i18n;
-use rex_backend_login;
+use rex_sql;
 
+/**
+ * System (nur Admins): Versionen, Datenbank, Links zu Systembericht und Log.
+ */
 class SystemWidget extends AbstractWidget
 {
-    protected bool $supportsLazyLoading = true;
+    protected bool $isolated = true;
+    protected string $icon = 'server';
 
     public function __construct()
     {
         parent::__construct();
-        $this->title = '⚙️ ' . rex_i18n::msg('info_center_system_title');
-    }
-
-    public function getInitialContent(): string
-    {
-        // System Widget nur im Backend anzeigen
-        if (!rex::isBackend()) {
-            return '';
-        }
-
-        // Light initial content showing only REDAXO version
-        $content = sprintf(
-            '<div class="info-center-system-basic">
-                <div class="info-center-system-item">
-                    <span class="label">REDAXO</span>
-                    <span class="value">%s</span>
-                </div>
-            </div>',
-            rex::getVersion()
-        );
-
-        return $this->wrapContent($content);
+        $this->title = rex_i18n::rawMsg('info_center_system_title');
+        $this->description = rex_i18n::rawMsg('info_center_system_description');
     }
 
     public function render(): string
     {
-        // System Widget nur im Backend anzeigen
-        if (!rex::isBackend()) {
+        $user = InfoCenter::user();
+        if (!$user || !$user->isAdmin()) {
             return '';
         }
 
-        $database = rex::getProperty('db')[1];
+        $db = (array) (rex::getProperty('db')[1] ?? []);
+        $content = Ui::facts([
+            'REDAXO' => rex::getVersion(),
+            'PHP' => PHP_VERSION,
+            rex_i18n::rawMsg('info_center_database') => rex_sql::getServerVersion() . ' · ' . (string) ($db['name'] ?? ''),
+            rex_i18n::rawMsg('info_center_system_debug') => rex::isDebugMode() ? rex_i18n::rawMsg('info_center_on') : rex_i18n::rawMsg('info_center_off'),
+            rex_i18n::rawMsg('info_center_system_safe_mode') => rex::isSafeMode() ? rex_i18n::rawMsg('info_center_on') : rex_i18n::rawMsg('info_center_off'),
+        ]);
 
-        $items = [
-            [
-                'label' => 'REDAXO',
-                'value' => rex::getVersion(),
-                'link' => rex::isBackend() ? rex_url::backendPage('system/log') : null
-            ],
-            [
-                'label' => 'PHP',
-                'value' => PHP_VERSION,
-                'link' => rex::isBackend() && rex_backend_login::createUser()?->isAdmin() ? rex_url::backendPage('system/phpinfo') : null
-            ],
-            [
-                'label' => 'MySQL',
-                'value' => rex_sql::getServerVersion(),
-            ],
-            [
-                'label' => rex_i18n::msg('info_center_database'),
-                'value' => $database['name']
-            ],
-            [
-                'label' => 'Host',
-                'value' => $database['host']
-            ],
-        ];
-
-        $content = '<div class="info-center-system-items">';
-        
-        foreach ($items as $item) {
-            $value = $item['value'];
-            if (isset($item['link'])) {
-                $value = sprintf('<a href="%s">%s</a>', $item['link'], $value);
-            }
-            
-            $content .= sprintf(
-                '<div class="info-center-system-item">
-                    <span class="label">%s</span>
-                    <span class="value">%s</span>
-                </div>',
-                rex_escape($item['label']),
-                $value
-            );
-        }
-
-        // Add admin links if in backend and user is admin
-        $user = rex_backend_login::createUser();
-        if (rex::isBackend() && $user && $user->isAdmin()) {
-            $content .= sprintf(
-                '<div class="info-center-system-admin-links">
-                    <a href="%s">%s</a>
-                    <a href="%s">%s</a>
-                    <a href="%s">%s</a>
-                </div>',
-                rex_url::backendPage('system'),
-                rex_i18n::msg('info_center_system_settings'),
-                rex_url::backendPage('system/report'),
-                rex_i18n::msg('info_center_system_report'),
-                rex_url::backendPage('system/phpinfo'),
-                rex_i18n::msg('info_center_system_phpinfo')
-            );
-        }
-
-        $content .= '</div>';
+        $content .= Ui::actions([
+            Ui::button(rex_i18n::rawMsg('info_center_system_settings'), InfoCenter::backendUrl(['page' => 'system/settings']), 'settings', 'ghost'),
+            Ui::button(rex_i18n::rawMsg('info_center_system_report'), InfoCenter::backendUrl(['page' => 'system/report/html']), 'list', 'ghost'),
+            Ui::button(rex_i18n::rawMsg('info_center_system_log'), InfoCenter::backendUrl(['page' => 'system/log/redaxo']), 'history', 'ghost'),
+        ]);
 
         return $this->wrapContent($content);
     }

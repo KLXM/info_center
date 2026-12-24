@@ -3,101 +3,64 @@
 namespace KLXM\InfoCenter\Widgets;
 
 use KLXM\InfoCenter\AbstractWidget;
-use rex;
+use KLXM\InfoCenter\InfoCenter;
+use KLXM\InfoCenter\Ui;
 use rex_addon;
-use rex_url;
+use rex_config;
 use rex_i18n;
-use rex_backend_login;
 
+/**
+ * Upkeep (nur Admins): Wartungsmodus und Schutzfunktionen auf einen Blick.
+ */
 class UpkeepWidget extends AbstractWidget
 {
-    protected bool $supportsLazyLoading = true;
+    protected bool $isolated = true;
+    protected string $icon = 'shield';
 
     public function __construct()
     {
         parent::__construct();
-        $this->title = '🛡️ ' . rex_i18n::msg('info_center_upkeep_title', 'Upkeep Monitor');
-    }
-
-    public function getInitialContent(): string
-    {
-        // Light initial content
-        $content = '<div class="info-center-upkeep-basic">
-            <div class="info-center-status-indicator active">
-                <span class="status-dot"></span>
-                <span class="status-text">System läuft</span>
-            </div>
-        </div>';
-
-        return $this->wrapContent($content);
+        $this->title = rex_i18n::rawMsg('info_center_upkeep_title');
+        $this->description = rex_i18n::rawMsg('info_center_upkeep_description');
     }
 
     public function render(): string
     {
-        $upkeepAddon = rex_addon::get('upkeep');
-        
-        if (!$upkeepAddon->isAvailable()) {
+        $user = InfoCenter::user();
+        if (!$user || !$user->isAdmin() || !rex_addon::get('upkeep')->isAvailable()) {
             return '';
         }
 
-        // Sammle Upkeep-Informationen
-        $items = [
-            [
-                'label' => 'Status',
-                'value' => 'Aktiv',
-                'icon' => '<i class="fa fa-circle-check text-success"></i>',
-                'type' => 'status-active'
-            ],
-            [
-                'label' => 'Letzte Prüfung',
-                'value' => date('d.m.Y H:i'),
-                'icon' => '<i class="fa fa-clock"></i>',
-                'type' => 'status-info'
-            ],
-            [
-                'label' => 'Überwachte Bereiche',
-                'value' => '5',
-                'icon' => '<i class="fa fa-eye"></i>',
-                'type' => 'status-info'
-            ],
-            [
-                'label' => 'Performance',
-                'value' => 'Optimal',
-                'icon' => '<i class="fa fa-bolt text-primary"></i>',
-                'type' => 'status-good'
-            ]
-        ];
-
-        $content = '<div class="info-center-upkeep-items">';
-        
-        foreach ($items as $item) {
-            $content .= sprintf(
-                '<div class="info-center-upkeep-item">
-                    <span class="label">%s</span>
-                    <span class="value">%s</span>
-                </div>',
-                rex_escape($item['label']),
-                rex_escape($item['value'])
-            );
+        $on = static fn (string $key): bool => (bool) rex_config::get('upkeep', $key, false);
+        $rows = [];
+        $rows[] = self::row(rex_i18n::rawMsg('info_center_upkeep_frontend'), $on('frontend_active'), true, 'upkeep/frontend');
+        $rows[] = self::row(rex_i18n::rawMsg('info_center_upkeep_backend'), $on('backend_active'), true, 'upkeep/backend');
+        $rows[] = self::row(rex_i18n::rawMsg('info_center_upkeep_ips'), $on('ips_active'), false, 'upkeep/ips');
+        $rows[] = self::row(rex_i18n::rawMsg('info_center_upkeep_forms'), $on('form_protection_active'), false, 'upkeep');
+        $csp = (string) rex_config::get('upkeep', 'csp_mode', '');
+        if ('' !== $csp) {
+            $rows[] = Ui::row('CSP', InfoCenter::backendUrl(['page' => 'upkeep']), '', 'lock', $csp, 'off' === $csp ? 'warning' : 'info');
         }
 
-        // Add admin links if in backend and user is admin
-        $user = rex_backend_login::createUser();
-        if (rex::isBackend() && $user && $user->isAdmin()) {
-            $content .= sprintf(
-                '<div class="info-center-upkeep-actions">
-                    <a href="%s">%s</a>
-                    <a href="%s">%s</a>
-                </div>',
-                rex_url::backendPage('upkeep'),
-                rex_i18n::msg('info_center_upkeep_dashboard'),
-                rex_url::backendPage('upkeep/ips'),
-                rex_i18n::msg('info_center_upkeep_security')
-            );
-        }
+        return $this->wrapContent(Ui::list($rows) . Ui::actions([
+            Ui::button(rex_i18n::rawMsg('info_center_upkeep_dashboard'), InfoCenter::backendUrl(['page' => 'upkeep']), 'shield', 'ghost'),
+        ]));
+    }
 
-        $content .= '</div>';
+    /**
+     * @param bool $warnWhenOn Wartungsmodus: an = Warnung; Schutzfunktion: aus = Warnung
+     */
+    private static function row(string $label, bool $active, bool $warnWhenOn, string $page): string
+    {
+        $warn = $warnWhenOn ? $active : !$active;
 
-        return $this->wrapContent($content);
+        return Ui::row(
+            $label,
+            InfoCenter::backendUrl(['page' => $page]),
+            '',
+            $warnWhenOn ? 'wrench' : 'shield',
+            rex_i18n::rawMsg($active ? 'info_center_on' : 'info_center_off'),
+            $warn ? 'warning' : 'online',
+        );
     }
 }

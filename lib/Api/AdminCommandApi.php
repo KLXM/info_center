@@ -1,16 +1,5 @@
 <?php
 
-use rex;
-use rex_api_function;
-use rex_backend_login;
-use rex_backend_password_policy;
-use rex_csrf_token;
-use rex_file;
-use rex_path;
-use rex_request;
-use rex_response;
-use rex_sql;
-use rex_url;
 
 /**
  * Admin-only command API for info_center search widget.
@@ -26,23 +15,26 @@ use rex_url;
  */
 class rex_api_info_center_admin_command extends rex_api_function
 {
-    protected $published = true;
+    protected $published = false;
 
-    public function execute(): void
+    protected function requiresCsrfProtection(): bool
+    {
+        return true;
+    }
+
+    public function execute(): never
     {
         rex_response::cleanOutputBuffers();
 
         $user = rex::getUser();
         if (!$user || !$user->isAdmin()) {
-            rex_response::sendJson(['success' => false, 'message' => 'Nicht autorisiert'], 403);
+            rex_response::sendJson(['success' => false, 'message' => 'Nicht autorisiert']);
             exit;
         }
 
-        // CSRF validation
-        $csrfToken = rex_request('_csrf_token', 'string', '');
-        $token = rex_csrf_token::factory('info_center_admin_command');
-        if (!$token->isValid($csrfToken)) {
-            rex_response::sendJson(['success' => false, 'message' => 'CSRF-Token ungültig'], 403);
+        // CSRF prüft rex_api_function (requiresCsrfProtection), Befehle nur per POST
+        if ('post' !== rex_request_method()) {
+            rex_response::sendJson(['success' => false, 'message' => 'POST erforderlich']);
             exit;
         }
 
@@ -50,37 +42,30 @@ class rex_api_info_center_admin_command extends rex_api_function
 
         if ($command === 'showusers') {
             $this->showUsers();
-            return;
         }
 
         if ($command === 'clearcache') {
             $this->clearCache();
-            return;
         }
 
         if (str_starts_with($command, 'user ')) {
             $this->createUser(trim(substr($command, 5)));
-            return;
         }
 
         if (str_starts_with($command, 'userdisable ')) {
             $this->disableUser(trim(substr($command, 12)));
-            return;
         }
 
         if (str_starts_with($command, 'userenable ')) {
             $this->enableUser(trim(substr($command, 11)));
-            return;
         }
 
         if (str_starts_with($command, 'passwd ')) {
             $this->resetPassword(trim(substr($command, 7)));
-            return;
         }
 
         if ($command === 'mediasize') {
             $this->mediaSize();
-            return;
         }
 
         if ($command === 'logview' || str_starts_with($command, 'logview ')) {
@@ -92,10 +77,9 @@ class rex_api_info_center_admin_command extends rex_api_function
                 }
             }
             $this->logView($n);
-            return;
         }
 
-        rex_response::sendJson(['success' => false, 'message' => 'Unbekannter Befehl'], 400);
+        rex_response::sendJson(['success' => false, 'message' => 'Unbekannter Befehl']);
         exit;
     }
 
@@ -103,7 +87,7 @@ class rex_api_info_center_admin_command extends rex_api_function
     // Commands
     // -------------------------------------------------------------------------
 
-    private function showUsers(): void
+    private function showUsers(): never
     {
         $sql = rex_sql::factory();
         $sql->setQuery(
@@ -138,7 +122,7 @@ class rex_api_info_center_admin_command extends rex_api_function
                 'status'    => (int) $sql->getValue('status') === 1,
                 'role'      => $roleName,
                 'lastlogin' => $lastlogin ? date('d.m.Y H:i', strtotime((string) $lastlogin)) : '–',
-                'url_edit'  => rex_url::backendPage('users/users', ['user_id' => (int) $sql->getValue('id')], false),
+                'url_edit'  => \KLXM\InfoCenter\Search::abs(rex_url::backendPage('users/users', ['user_id' => (int) $sql->getValue('id')], false)),
 
             ];
             $sql->next();
@@ -148,14 +132,14 @@ class rex_api_info_center_admin_command extends rex_api_function
         exit;
     }
 
-    private function clearCache(): void
+    private function clearCache(): never
     {
         rex_delete_cache();
         rex_response::sendJson(['success' => true, 'message' => 'Cache wurde erfolgreich geleert.']);
         exit;
     }
 
-    private function createUser(string $args): void
+    private function createUser(string $args): never
     {
         // Syntax: login email [role]
         $parts = preg_split('/\s+/', $args, 3);
@@ -248,13 +232,13 @@ class rex_api_info_center_admin_command extends rex_api_function
                 'email' => $email,
                 'password' => $password,
                 'role' => $isAdmin ? 'Admin' : ($roleName ?: '–'),
-                'url_backend' => rex_url::backendPage('users/users', ['user_id' => $userId], false),
+                'url_backend' => \KLXM\InfoCenter\Search::abs(rex_url::backendPage('users/users', ['user_id' => $userId], false)),
             ],
         ]);
         exit;
     }
 
-    private function disableUser(string $login): void
+    private function disableUser(string $login): never
     {
         if ($login === '') {
             rex_response::sendJson(['success' => false, 'message' => 'Kein Benutzername angegeben.']);
@@ -306,7 +290,7 @@ class rex_api_info_center_admin_command extends rex_api_function
     // Helpers
     // -------------------------------------------------------------------------
 
-    private function enableUser(string $login): void
+    private function enableUser(string $login): never
     {
         if ($login === '') {
             rex_response::sendJson(['success' => false, 'message' => 'Kein Benutzername angegeben.']);
@@ -347,7 +331,7 @@ class rex_api_info_center_admin_command extends rex_api_function
         exit;
     }
 
-    private function resetPassword(string $login): void
+    private function resetPassword(string $login): never
     {
         if ($login === '') {
             rex_response::sendJson(['success' => false, 'message' => 'Kein Benutzername angegeben.']);
@@ -391,7 +375,7 @@ class rex_api_info_center_admin_command extends rex_api_function
         exit;
     }
 
-    private function mediaSize(): void
+    private function mediaSize(): never
     {
         $mediaPath  = rex_path::media();
         $totalSize  = 0;
@@ -429,7 +413,7 @@ class rex_api_info_center_admin_command extends rex_api_function
         exit;
     }
 
-    private function logView(int $lines): void
+    private function logView(int $lines): never
     {
         $logFile = rex_path::log('system.log');
 

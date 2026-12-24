@@ -1,5 +1,5 @@
 package: info_center
-version: '2.6.0'
+version: '3.0.0-beta1'
 author: 'KLXM Crossmedia GmbH'
 supportpage: https://github.com/klxm/info_center
 
@@ -30,31 +30,20 @@ page:
 default_config:
     darkmode: auto
     position: right
+    frontend: true
     widgets:
-        url:
-            enabled: true
-            prio: -1
         timetracker:
             enabled: true
-            prio: 0
         article:
-            enabled: true 
-            prio: 1
+            enabled: true
         upkeep:
             enabled: true
-            prio: 2
         issuetracker:
             enabled: true
-            prio: 3
-        messaging:
-            enabled: true
-            prio: 3
         stats:
             enabled: true
-            prio: 5
         system:
             enabled: true
-            prio: 10
 
 default_permissions:
     info_center: 'Info Center'
