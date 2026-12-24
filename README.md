@@ -166,6 +166,8 @@ if (rex_addon::get('info_center')->isAvailable()) {
   `escape`, `config` und `root` (Shadow Root). Der Aufruf erfolgt auch für nachgeladene Widgets.
 - **Ältere Widgets** (ohne `$isolated`) laufen weiter: Sie bleiben im normalen DOM der Seite und werden über
   einen Slot angezeigt; die CSS-Variablen von Version 2 (`--text-color`, `--widget-border` …) sind gesetzt.
+  Kopf, Titel und Abstände bekommen sie vom Info Center, Zuklappen inklusive. Geprüft mit den Widget-Versionen
+  vor der Umstellung von domain_sso, matomo, writeassist und uppy.
 
 ### Extension Points
 
