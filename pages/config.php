@@ -2,282 +2,108 @@
 
 namespace KLXM\InfoCenter;
 
-use rex;
 use rex_addon;
+use rex_csrf_token;
 use rex_fragment;
+use rex_i18n;
 use rex_url;
 use rex_view;
 
-$package = rex_addon::get('info_center');
-$content = '';
-$user = '';
-$buttons = '';
-$formElements = [];
-$n = [];
+/**
+ * Globale Einstellungen. Persönliche Einstellungen (Reihenfolge, ausgeblendete Widgets, Breite, Seite,
+ * Darstellung, Zeiterfassung) legt jeder Benutzer direkt im Info Center über „Anpassen“ fest.
+ */
 
-// User-ID ermitteln
-$user = rex::getUser()->getId();
+$addon = rex_addon::get('info_center');
+$csrf = rex_csrf_token::factory('info_center_config');
 
-// Einstellungen speichern
-if (rex_post('formsubmit', 'string') == '1') {
-    $config = rex_post('config', 'array');
-    
-    // Widget-Einstellungen pro User speichern
-    $widgetConfig = [];
-    $widgets = ['search', 'url', 'timetracker', 'article', 'upkeep', 'stats', 'system'];
-    if (Widgets\IssueTrackerWidget::isAvailableForUser(rex::getUser())) {
-        $widgets[] = 'issuetracker';
+$widgets = [];
+foreach (InfoCenter::getInstance()->getWidgets() as $widget) {
+    if (str_starts_with($widget->getId(), 'custom_')) {
+        continue;
     }
-    
-    // Füge registrierte externe Widgets hinzu
-    if (class_exists(\KLXM\InfoCenter\InfoCenter::class)) {
-        foreach (\KLXM\InfoCenter\InfoCenter::getInstance()->getWidgets() as $w) {
-            $id = $w->getId();
-            if ($id !== 'custom' && !in_array($id, $widgets)) {
-                $widgets[] = $id;
-            }
-        }
+    $widgets[$widget->getId()] = $widget->getTitle();
+}
+// Auch global abgeschaltete Widgets anzeigen (sie sind dann nicht registriert)
+foreach ((array) $addon->getConfig('widgets', []) as $id => $config) {
+    if (is_string($id) && !isset($widgets[$id]) && !in_array($id, ['url', 'messaging', 'search', 'structure'], true)) {
+        $widgets[$id] = ucfirst($id);
     }
-    
-    $globalConfig = $package->getConfig('widgets', []);
-    
-    foreach ($widgets as $widget) {
-        // Prüfe ob Widget global aktiviert ist
-        $globalEnabled = $globalConfig[$widget]['enabled'] ?? true;
-        
-        // Nur speichern wenn Widget global aktiviert ist (sonst macht User-Setting keinen Sinn)
-        if ($globalEnabled) {
-            $widgetConfig[$widget] = [
-                'enabled' => isset($config['widget_' . $widget . '_' . $user]) ? 1 : 0
-            ];
-        }
-    }
-    
-    // Nur speichern wenn es User-spezifische Einstellungen gibt
-    if (!empty($widgetConfig)) {
-        $package->setConfig('widgets_user_' . $user, $widgetConfig);
+}
+
+if ('post' === rex_request_method() && rex_post('save', 'bool')) {
+    if (!$csrf->isValid()) {
+        echo rex_view::error(rex_i18n::msg('csrf_token_invalid'));
     } else {
-        // Wenn keine User-spezifischen Einstellungen existieren, lösche die Config
-        $package->removeConfig('widgets_user_' . $user);
-    }
-    
-    // UI-Einstellungen pro User speichern
-    $uiSettings = [];
-    if (isset($config['font_size'])) {
-        $uiSettings['font_size'] = $config['font_size'];
-    }
-    if (isset($config['toggle_position'])) {
-        $uiSettings['toggle_position'] = $config['toggle_position'];
-    }
-    if (isset($config['auto_switch_domain'])) {
-        $uiSettings['auto_switch_domain'] = (bool) $config['auto_switch_domain'];
-    }
-    
-    if (!empty($uiSettings)) {
-        $package->setConfig('ui_settings_user_' . $user, $uiSettings);
-    }
-    
-    echo rex_view::success($package->i18n('info_center_config_saved'));
-}
-
-// Aktuelle Widget-Konfiguration laden
-$currentConfig = $package->getConfig('widgets_user_' . $user, []);
-$globalConfig = $package->getConfig('widgets', []);
-$uiSettings = $package->getConfig('ui_settings_user_' . $user, []);
-
-$content .= '<fieldset><legend>' . $package->i18n('info_center_widget_settings') . '</legend>';
-
-// Widget-Checkboxen
-$widgets = [
-    'search' => 'Search Widget',
-    'url' => 'URL Widget',
-    'timetracker' => 'Time Tracker Widget',
-    'article' => 'Article Widget'
-];
-
-// Admin-only Widgets
-$adminWidgets = [
-    'upkeep' => 'Upkeep Widget',
-    'stats' => 'Statistics Widget',
-    'system' => 'System Widget'
-];
-
-// Füge Admin-Widgets hinzu wenn User Admin ist
-if (rex::getUser()->isAdmin()) {
-    $widgets = array_merge($widgets, $adminWidgets);
-}
-
-// Issue Tracker Widget: auch auflisten, wenn der Benutzer es ausgeblendet hat (dann ist es nicht registriert)
-if (Widgets\IssueTrackerWidget::isAvailableForUser(rex::getUser())) {
-    $widgets['issuetracker'] = \rex_i18n::msg('info_center_it_title');
-}
-
-// Füge alle anderen registrierten Widgets hinzu
-if (class_exists(\KLXM\InfoCenter\InfoCenter::class)) {
-    foreach (\KLXM\InfoCenter\InfoCenter::getInstance()->getWidgets() as $w) {
-        $id = $w->getId();
-        if ($id !== 'custom' && !array_key_exists($id, $widgets)) {
-            $widgets[$id] = $w->getTitle() ?: (ucfirst($id) . ' Widget');
+        $enabled = rex_post('widgets', 'array', []);
+        $config = (array) $addon->getConfig('widgets', []);
+        foreach (array_keys($widgets) as $id) {
+            $config[$id] = array_merge((array) ($config[$id] ?? []), ['enabled' => isset($enabled[$id])]);
         }
+        $addon->setConfig([
+            'widgets' => $config,
+            'frontend' => rex_post('frontend', 'bool'),
+            'darkmode' => in_array(rex_post('darkmode', 'string'), Preferences::THEMES, true) ? rex_post('darkmode', 'string') : 'auto',
+            'position' => in_array(rex_post('position', 'string'), Preferences::SIDES, true) ? rex_post('position', 'string') : 'right',
+        ]);
+        echo rex_view::success($addon->i18n('info_center_config_saved'));
     }
 }
 
-foreach ($widgets as $widgetId => $widgetTitle) {
-    $formElements = [];
-    $n = [];
-    
-    // Prüfe ob Widget global aktiviert ist
-    $globalEnabled = $globalConfig[$widgetId]['enabled'] ?? true;
-    
-    // User-Einstellung: Nur wenn global aktiviert UND User-spezifische Einstellung existiert
-    $userEnabled = $globalEnabled;  // Standard: folge globaler Einstellung
-    if ($globalEnabled && isset($currentConfig[$widgetId]['enabled'])) {
-        $userEnabled = (bool) $currentConfig[$widgetId]['enabled'];
+$widgetConfig = (array) $addon->getConfig('widgets', []);
+$select = static function (string $name, array $options, string $current): string {
+    $html = '<select class="form-control" id="ic-' . $name . '" name="' . $name . '">';
+    foreach ($options as $value => $label) {
+        $html .= '<option value="' . rex_escape($value) . '"' . ($value === $current ? ' selected' : '') . '>' . rex_escape($label) . '</option>';
     }
-    
-    $n['label'] = '<label for="info-center-widget-' . $widgetId . '">' . $widgetTitle . '</label>';
-    $n['field'] = '<input type="checkbox" id="info-center-widget-' . $widgetId . '" name="config[widget_' . $widgetId . '_' . $user . ']"' . 
-                  ($userEnabled ? ' checked="checked"' : '') . 
-                  ($globalEnabled ? '' : ' disabled="disabled"') . 
-                  ' value="1" />';
-    
-    if (!$globalEnabled) {
-        $n['note'] = '<small class="text-muted">' . $package->i18n('info_center_widget_disabled_globally') . '</small>';
-    }
-    
-    $formElements[] = $n;
+
+    return $html . '</select>';
+};
+$checkbox = static function (string $name, string $label, bool $checked, string $note = ''): string {
     $fragment = new rex_fragment();
-    $fragment->setVar('elements', $formElements, false);
-    $content .= $fragment->parse('core/form/checkbox.php');
-}
+    $fragment->setVar('elements', [[
+        'label' => '<label for="ic-' . rex_escape($name) . '">' . rex_escape($label) . '</label>',
+        'field' => '<input type="checkbox" id="ic-' . rex_escape($name) . '" name="' . rex_escape($name) . '" value="1"' . ($checked ? ' checked' : '') . '>',
+        'note' => $note,
+    ]], false);
 
+    return $fragment->parse('core/form/checkbox.php');
+};
+
+$content = '<fieldset><legend>' . $addon->i18n('info_center_cfg_display') . '</legend>';
+$content .= $checkbox('frontend', $addon->i18n('info_center_cfg_frontend'), (bool) $addon->getConfig('frontend', true), rex_escape($addon->i18n('info_center_cfg_frontend_note')));
+
+$fragment = new rex_fragment();
+$fragment->setVar('elements', [
+    ['label' => '<label for="ic-darkmode">' . $addon->i18n('info_center_cfg_theme') . '</label>', 'field' => $select('darkmode', [
+        'auto' => $addon->i18n('info_center_js_theme_auto'),
+        'light' => $addon->i18n('info_center_js_theme_light'),
+        'dark' => $addon->i18n('info_center_js_theme_dark'),
+    ], (string) $addon->getConfig('darkmode', 'auto'))],
+    ['label' => '<label for="ic-position">' . $addon->i18n('info_center_cfg_side') . '</label>', 'field' => $select('position', [
+        'right' => $addon->i18n('info_center_js_side_right'),
+        'left' => $addon->i18n('info_center_js_side_left'),
+    ], (string) $addon->getConfig('position', 'right'))],
+], false);
+$content .= $fragment->parse('core/form/form.php');
+$content .= '<p class="help-block">' . rex_escape($addon->i18n('info_center_cfg_defaults_note')) . '</p>';
 $content .= '</fieldset>';
 
-// UI Settings
-$content .= '<fieldset><legend>' . $package->i18n('info_center_ui_settings') . '</legend>';
-
-// Font Size Setting
-$formElements = [];
-$n = [];
-$currentFontSize = $uiSettings['font_size'] ?? 'medium';
-$fontSizeOptions = [
-    'small' => $package->i18n('info_center_font_size_small'),
-    'medium' => $package->i18n('info_center_font_size_medium'), 
-    'large' => $package->i18n('info_center_font_size_large'),
-    'xlarge' => $package->i18n('info_center_font_size_xlarge')
-];
-
-$fontSizeSelect = '<select name="config[font_size]" class="form-control selectpicker">';
-foreach ($fontSizeOptions as $value => $label) {
-    $selected = ($value === $currentFontSize) ? ' selected="selected"' : '';
-    $fontSizeSelect .= '<option value="' . $value . '"' . $selected . '>' . $label . '</option>';
+$content .= '<fieldset><legend>' . $addon->i18n('info_center_cfg_widgets') . '</legend>';
+$content .= '<p class="help-block">' . rex_escape($addon->i18n('info_center_cfg_widgets_note')) . '</p>';
+foreach ($widgets as $id => $title) {
+    $content .= $checkbox('widgets[' . $id . ']', $title, (bool) ($widgetConfig[$id]['enabled'] ?? true));
 }
-$fontSizeSelect .= '</select>';
-
-$n['label'] = '<label for="font_size">' . $package->i18n('info_center_font_size') . '</label>';
-$n['field'] = $fontSizeSelect;
-$formElements[] = $n;
-
-$fragment = new rex_fragment();
-$fragment->setVar('elements', $formElements, false);
-$content .= $fragment->parse('core/form/container.php');
-
-// Toggle Position Setting
-$formElements = [];
-$n = [];
-$currentPosition = $uiSettings['toggle_position'] ?? 'center';
-$positionOptions = [
-    'top' => $package->i18n('info_center_position_top'),
-    'center' => $package->i18n('info_center_position_center'),
-    'bottom' => $package->i18n('info_center_position_bottom')
-];
-
-$positionSelect = '<select name="config[toggle_position]" class="form-control selectpicker">';
-foreach ($positionOptions as $value => $label) {
-    $selected = ($value === $currentPosition) ? ' selected="selected"' : '';
-    $positionSelect .= '<option value="' . $value . '"' . $selected . '>' . $label . '</option>';
-}
-$positionSelect .= '</select>';
-
-$n['label'] = '<label for="toggle_position">' . $package->i18n('info_center_toggle_position') . '</label>';
-$n['field'] = $positionSelect;
-$formElements[] = $n;
-
-$fragment = new rex_fragment();
-$fragment->setVar('elements', $formElements, false);
-$content .= $fragment->parse('core/form/container.php');
-
-// Auto-Switch Domain Setting
-$formElements = [];
-$n = [];
-$autoSwitchDomain = $uiSettings['auto_switch_domain'] ?? true; // Default: aktiviert
-
-$n['label'] = '<label for="auto_switch_domain">' . $package->i18n('info_center_auto_switch_domain') . '</label>';
-$n['field'] = '<input type="checkbox" id="auto_switch_domain" name="config[auto_switch_domain]"' . 
-              ($autoSwitchDomain ? ' checked="checked"' : '') . 
-              ' value="1" />';
-$n['note'] = '<small class="text-muted">' . $package->i18n('info_center_auto_switch_domain_note') . '</small>';
-
-$formElements[] = $n;
-$fragment = new rex_fragment();
-$fragment->setVar('elements', $formElements, false);
-$content .= $fragment->parse('core/form/checkbox.php');
-
 $content .= '</fieldset>';
 
-// JavaScript for live preview
-$content .= '
-<script>
-document.addEventListener("DOMContentLoaded", function() {
-    const fontSizeSelect = document.querySelector("select[name=\'config[font_size]\']");
-    const positionSelect = document.querySelector("select[name=\'config[toggle_position]\']");
-    
-    if (fontSizeSelect) {
-        fontSizeSelect.addEventListener("change", function() {
-            if (window.InfoCenter) {
-                window.InfoCenter.setFontSize(this.value);
-            }
-        });
-    }
-    
-    if (positionSelect) {
-        positionSelect.addEventListener("change", function() {
-            if (window.InfoCenter) {
-                window.InfoCenter.setPosition(this.value);
-            }
-        });
-    }
-});
-</script>';
-
-// Save-Button
-$formElements = [];
-$n = [];
-$n['field'] = '<button class="btn btn-save rex-form-aligned" type="submit" name="save" value="' . $package->i18n('info_center_config_save') . '">' . $package->i18n('info_center_config_save') . '</button>';
-$formElements[] = $n;
 $fragment = new rex_fragment();
-$fragment->setVar('elements', $formElements, false);
-$buttons = $fragment->parse('core/form/submit.php');
+$fragment->setVar('elements', [['field' => '<button class="btn btn-save rex-form-aligned" type="submit" name="save" value="1">' . $addon->i18n('info_center_config_save') . '</button>']], false);
+$buttons = '<fieldset class="rex-form-action">' . $fragment->parse('core/form/submit.php') . '</fieldset>';
 
-$buttons = '
-<fieldset class="rex-form-action">
-    ' . $buttons . '
-</fieldset>
-';
-
-// Ausgabe Formular
 $fragment = new rex_fragment();
-$fragment->setVar('class', 'edit');
-$fragment->setVar('title', $package->i18n('info_center_widget_configuration'));
+$fragment->setVar('class', 'edit', false);
+$fragment->setVar('title', $addon->i18n('info_center_settings'), false);
 $fragment->setVar('body', $content, false);
 $fragment->setVar('buttons', $buttons, false);
-$output = $fragment->parse('core/page/section.php');
 
-$output = '
-<form action="' . rex_url::currentBackendPage() . '" method="post">
-<input type="hidden" name="formsubmit" value="1" />
-' . $output . '
-</form>
-';
-
-echo $output;
+echo '<form action="' . rex_url::currentBackendPage() . '" method="post">' . $csrf->getHiddenField() . $fragment->parse('core/page/section.php') . '</form>';

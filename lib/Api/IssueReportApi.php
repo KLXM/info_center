@@ -18,7 +18,7 @@ class rex_api_info_center_issue_report extends rex_api_function
     // Auch im Frontend aufrufbar (Formular im Info Center auf der Website); geprüft werden Backend-Session, Recht und CSRF
     protected $published = true;
 
-    public function execute(): void
+    public function execute()
     {
         rex_response::cleanOutputBuffers();
 
@@ -59,6 +59,7 @@ class rex_api_info_center_issue_report extends rex_api_function
 
         // Zuständig: „Alle“ (gemeinsame Zuständigkeit) oder ein aktiver Benutzer mit Zugriff auf den Tracker
         $assignedUserId = null;
+        $assignedUser = null;
         if ('all' !== $assignee) {
             $assignedUserId = (int) $assignee;
             $assignedUser = $assignedUserId > 0 ? rex_user::get($assignedUserId) : null;
@@ -99,7 +100,7 @@ class rex_api_info_center_issue_report extends rex_api_function
                 }
                 $issue->setAffectedUrl($pageUrl);
             }
-        } elseif ('backend' === $context) {
+        } else {
             // Meldende Backend-Seite nach den Regeln des Issue Trackers; beim Bearbeiten eines Artikels dieser als betroffene Seite
             $issue->setSource($pageUrl, $pageTitle);
             if ('' !== $pageUrl && null === $issue->getSourceUrl() && !self::isTrackerPage($pageUrl)) {
@@ -109,8 +110,6 @@ class rex_api_info_center_issue_report extends rex_api_function
             if ($sourceArticle) {
                 $issue->setAffectedArticle($sourceArticle[0], $sourceArticle[1]);
             }
-        } else {
-            $this->fail('info_center_it_error', 422);
         }
 
         try {
@@ -126,7 +125,7 @@ class rex_api_info_center_issue_report extends rex_api_function
         HistoryService::add($issue->getId(), (int) $user->getId(), 'create');
         try {
             NotificationService::notifyNewIssue($issue);
-            if ($assignedUserId && isset($assignedUser) && $assignedUser) {
+            if ($assignedUser) {
                 NotificationService::notifyAssignment($issue, $assignedUser);
             }
         } catch (Throwable $e) {
@@ -138,8 +137,8 @@ class rex_api_info_center_issue_report extends rex_api_function
         rex_response::sendJson([
             'success' => true,
             'issue_id' => $id,
-            'message' => rex_i18n::msg('info_center_it_success', $id),
-            'link_label' => rex_i18n::msg('info_center_it_open_issue', $id),
+            'message' => rex_i18n::rawMsg('info_center_it_success', $id),
+            'link_label' => rex_i18n::rawMsg('info_center_it_open_issue', $id),
             'url' => IssueTrackerWidget::backendUrl(['page' => 'issue_tracker/issues/view', 'issue_id' => $id]),
         ]);
         exit;
@@ -194,7 +193,7 @@ class rex_api_info_center_issue_report extends rex_api_function
     {
         $codes = [403 => '403 Forbidden', 405 => '405 Method Not Allowed', 422 => '422 Unprocessable Entity', 500 => '500 Internal Server Error'];
         rex_response::setStatus($codes[$status] ?? rex_response::HTTP_BAD_REQUEST);
-        rex_response::sendJson(['success' => false, 'message' => rex_i18n::msg($msgKey), 'field' => $field]);
+        rex_response::sendJson(['success' => false, 'message' => rex_i18n::rawMsg($msgKey), 'field' => $field]);
         exit;
     }
 }

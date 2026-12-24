@@ -1,5 +1,45 @@
 # Changelog
 
+## [3.0.0-beta1] - 2026-12-24
+
+Neu geschriebene Oberfläche. Einstellungen, Widget-Reihenfolge und eigene Widgets aus Version 2 werden übernommen.
+
+### Added
+- **Aktionen zuerst:** Oben im Info Center steht, was auf der aktuellen Seite Sinn ergibt. Auf der Website
+  „Datensatz bearbeiten“ für Seiten des url-AddOns bzw. „Artikel bearbeiten“, dazu Metadaten, Struktur und Tabelle;
+  im Backend „Ansehen“ für den Artikel oder Datensatz, der gerade bearbeitet wird. Alt+E löst die erste Aktion aus.
+  Eigene Aktionen über den Extension Point `INFO_CENTER_CONTEXT_ACTIONS`.
+- **Suche als Befehlspalette** (⌘K / Strg+K): Struktur, Medien (mit Vorschau), YForm-Datensätze, Backend-Seiten,
+  Module, Templates und Benutzer – nach den Rechten des Benutzers. Präfixe `a: m: y: p: t: u: f:`, Bereiche per Tab,
+  Favoriten (⌘D) und zuletzt Geöffnetes, weitere Aktionen je Treffer (→), in neuem Tab öffnen (⌘↵). Befehle mit `>`,
+  Rechner, px/rem und Adressen. Weitere Quellen über `INFO_CENTER_SEARCH`.
+- **Anpassen:** Widgets ziehen (oder Alt+↑/↓), ausblenden und aus der Übersicht wieder hinzufügen; Breite, Seite und
+  Darstellung wählen. Gespeichert je Benutzer.
+- **Struktur-Baum** als eigener Reiter: lädt beim Aufklappen, Filter mit Pfad, Sprachwahl, Tastatursteuerung,
+  Mountpoints und Rechte werden berücksichtigt.
+- **Zeiterfassung nur bei Bedarf:** über das Uhr-Symbol in der Kopfzeile (Alt+T) ein- und ausblenden.
+- Hell, dunkel oder automatisch (Alt+D), Tastaturkürzel-Übersicht mit `?`.
+- Bausteine für Widgets (`KLXM\InfoCenter\Ui`), eigene Symbole (`KLXM\InfoCenter\Icon`), Script-Schnittstelle
+  `InfoCenter.widget(id, fn)`, eigene Stylesheets und Scripte je Widget.
+- Einstellung „Auf der Website anzeigen“.
+
+### Changed
+- **Unabhängig vom Layout:** Das Info Center liegt im Shadow DOM; Styles der Website oder des Backends wirken nicht
+  mehr hinein. Gestaltung angelehnt an mediaplace, keine Glaseffekte mehr.
+- Ältere Widgets anderer AddOns laufen weiter (Slot im normalen DOM, CSS-Variablen von Version 2 bleiben gesetzt).
+- Widgets laden erst, wenn das Info Center geöffnet wird; lesende Abrufe halten die Session nicht mehr auf
+  (parallele Seitenaufrufe warten nicht).
+- Artikel-Widget zeigt auf der Website Angaben zur aktuellen Seite; Upkeep-Widget zeigt die tatsächlichen
+  Einstellungen von upkeep; Performance-Widget misst die aktuelle Seite.
+- Einstellungsseite nur noch für globale Vorgaben; persönliche Einstellungen im Info Center unter „Anpassen“.
+- Schnittstellen neu gebaut: einheitliche Rechteprüfung, Änderungen nur per POST mit CSRF-Token,
+  Widget-Builder speichert, klont und löscht per Formular mit Token und prüft die Eingaben.
+- Texte vollständig auf Deutsch und Englisch.
+
+### Removed
+- Such-, Struktur- und URL-Widget (ersetzt durch Suche und Struktur-Reiter), alte Einstellungen für Schriftgröße
+  und Position des Griffs.
+
 ## [2.6.0] - 2026-10-22
 
 ### Added

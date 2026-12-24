@@ -3,545 +3,280 @@
 namespace KLXM\InfoCenter\Widgets;
 
 use KLXM\InfoCenter\AbstractWidget;
-use rex;
+use KLXM\InfoCenter\InfoCenter;
+use KLXM\InfoCenter\Search;
+use KLXM\InfoCenter\Ui;
 use rex_addon;
+use rex_i18n;
 use rex_sql;
+use rex_user;
 use rex_yform_manager_table;
-use rex_url;
-use rex_formatter;
-use rex_backend_login;
-use rex_csrf_token;
-use rex_config;
 use rex_yrewrite;
+use Throwable;
 
+use function in_array;
+use function is_array;
+use function is_scalar;
+
+/**
+ * Eigene Liste aus dem Widget-Builder: Datensätze einer Tabelle.
+ *
+ * Sichtbar nur für Admins und – bei YForm-Tabellen – für Benutzer mit Leserecht auf die Tabelle.
+ * Benutzer- und YCom-Tabellen sind ausgeschlossen. Filter und Sortierung legt ein Admin fest.
+ */
 class CustomListWidget extends AbstractWidget
 {
+    protected bool $isolated = true;
+    protected bool $supportsLazyLoading = true;
+    protected string $icon = 'list';
+
+    /** @var array<string, mixed> */
     protected array $customConfig;
-    private string $customId;
-
-    public function __construct(string $customId, array $config)
-    {
-        parent::__construct();
-        $this->customId = $customId;
-        $this->customConfig = $config;
-        $this->title = '📋 ' . ($config['name'] ?? 'Custom Widget');
-        $this->id = 'custom_' . $customId;
-    }
-
-    public function render(): string
-    {
-        if (!$this->customConfig['enabled']) {
-            return '';
-        }
-
-        try {
-            $data = $this->fetchData();
-            $content = $this->renderList($data);
-            return $this->wrapContent($content);
-        } catch (\Exception $e) {
-            $content = '<div class="alert alert-danger">Fehler beim Laden der Daten: ' . rex_escape($e->getMessage()) . '</div>';
-            return $this->wrapContent($content);
-        }
-    }
-
-    private function fetchData(): array
-    {
-        $tableName = $this->customConfig['table_name'];
-        $limit = min(50, max(1, (int)($this->customConfig['limit'] ?? 5)));
-        $filter = trim($this->customConfig['filter'] ?? '');
-
-        // Prüfe ob Tabelle existiert
-        $sql = rex_sql::factory();
-        $tableExists = $sql->getArray('SHOW TABLES LIKE ?', [$tableName]);
-        
-        if (empty($tableExists)) {
-            throw new \Exception("Tabelle '{$tableName}' nicht gefunden");
-        }
-
-        // YForm-Tabelle laden für Metadaten
-        $yformTable = null;
-        if (rex_addon::get('yform')->isAvailable()) {
-            $yformTable = rex_yform_manager_table::get($tableName);
-        }
-
-        // Felder auswählen - ID IMMER dabei für URL-Generierung
-        $selectedFields = $this->customConfig['fields'] ?? [];
-        $fieldList = '*';
-        if (!empty($selectedFields)) {
-            // ID immer hinzufügen für Links, auch wenn nicht explizit gewählt
-            $fieldsToSelect = $selectedFields;
-            if (!in_array('id', $fieldsToSelect)) {
-                array_unshift($fieldsToSelect, 'id'); // ID an den Anfang
-            }
-            
-            // SQL-Feldliste erstellen mit korrekter Escape-Funktion
-            $escapedFields = [];
-            foreach ($fieldsToSelect as $field) {
-                $escapedFields[] = '`' . str_replace('`', '``', $field) . '`';
-            }
-            $fieldList = implode(', ', $escapedFields);
-        }
-
-        // Basis-Query mit optionalem Filter
-        $whereClause = '';
-        if (!empty($filter)) {
-            // Ersetze PHP-Zeitplatzhalter
-            $filter = $this->replaceDatePlaceholders($filter);
-            
-            // Validiere Filter-SQL (einfache Prüfung)
-            if (!$this->isValidFilter($filter)) {
-                throw new \Exception("Ungültige Filter-Bedingung");
-            }
-            $whereClause = ' WHERE ' . $filter;
-        }
-        
-        // ORDER BY-Klausel
-        $orderByClause = '';
-        $orderBy = trim($this->customConfig['orderby'] ?? 'id DESC');
-        if (!empty($orderBy)) {
-            // Validiere ORDER BY-SQL (einfache Prüfung)
-            if (!$this->isValidOrderBy($orderBy)) {
-                throw new \Exception("Ungültige ORDER BY-Bedingung");
-            }
-            $orderByClause = ' ORDER BY ' . $orderBy;
-        } else {
-            // Fallback auf Standard-Sortierung
-            $orderByClause = ' ORDER BY id DESC';
-        }
-        
-        $query = "SELECT {$fieldList} FROM `{$tableName}`{$whereClause}{$orderByClause} LIMIT {$limit}";
-        
-        return $sql->getArray($query);
-    }
-
-    private function isValidFilter(string $filter): bool
-    {
-        // Einfache Blacklist für gefährliche SQL-Operationen
-        $blacklist = ['DROP', 'DELETE', 'INSERT', 'UPDATE', 'CREATE', 'ALTER', 'TRUNCATE', '--', ';'];
-        $upperFilter = strtoupper($filter);
-        
-        foreach ($blacklist as $forbidden) {
-            if (strpos($upperFilter, $forbidden) !== false) {
-                return false;
-            }
-        }
-        
-        return true;
-    }
 
     /**
-     * Ersetzt PHP-Zeitplatzhalter durch aktuelle Werte
+     * @param array<string, mixed> $config
      */
-    private function replaceDatePlaceholders(string $filter): string
+    public function __construct(string $customId, array $config)
     {
-        $placeholders = [
-            // Aktuelle Zeit/Datum
-            '{NOW}' => "'" . date('Y-m-d H:i:s') . "'",
-            '{CURRENT_DATE}' => "'" . date('Y-m-d') . "'",
-            '{CURRENT_TIME}' => "'" . date('H:i:s') . "'",
-            '{TODAY}' => "'" . date('Y-m-d') . "'",
-            '{YESTERDAY}' => "'" . date('Y-m-d', strtotime('-1 day')) . "'",
-            '{TOMORROW}' => "'" . date('Y-m-d', strtotime('+1 day')) . "'",
-            
-            // Zeiträume
-            '{WEEK_START}' => "'" . date('Y-m-d', strtotime('monday this week')) . "'",
-            '{WEEK_END}' => "'" . date('Y-m-d', strtotime('sunday this week')) . "'",
-            '{MONTH_START}' => "'" . date('Y-m-01') . "'",
-            '{MONTH_END}' => "'" . date('Y-m-t') . "'",
-            '{YEAR_START}' => "'" . date('Y-01-01') . "'",
-            '{YEAR_END}' => "'" . date('Y-12-31') . "'",
-            
-            // Relative Zeiträume (Beispiele)
-            '{7_DAYS_AGO}' => "'" . date('Y-m-d', strtotime('-7 days')) . "'",
-            '{30_DAYS_AGO}' => "'" . date('Y-m-d', strtotime('-30 days')) . "'",
-            '{1_YEAR_AGO}' => "'" . date('Y-m-d', strtotime('-1 year')) . "'",
-            
-            // Unix Timestamps
-            '{NOW_TIMESTAMP}' => time(),
-            '{TODAY_TIMESTAMP}' => strtotime('today'),
-            '{YESTERDAY_TIMESTAMP}' => strtotime('yesterday'),
-            '{TOMORROW_TIMESTAMP}' => strtotime('tomorrow'),
-        ];
-        
-        return str_replace(array_keys($placeholders), array_values($placeholders), $filter);
-    }
-
-    private function isValidOrderBy(string $orderBy): bool
-    {
-        // Einfache Validierung - gefährliche Befehle blockieren
-        $dangerous = ['DROP', 'DELETE', 'UPDATE', 'INSERT', 'ALTER', 'CREATE', 'TRUNCATE'];
-        $upperOrderBy = strtoupper($orderBy);
-        
-        foreach ($dangerous as $cmd) {
-            if (strpos($upperOrderBy, $cmd) !== false) {
-                return false;
-            }
-        }
-        
-        // Zusätzliche Prüfung: Nur erlaubte ORDER BY Strukturen
-        // Erlaube Feldnamen (mit oder ohne Backticks), ASC/DESC, Kommas und Leerzeichen
-        if (!preg_match('/^[a-zA-Z0-9_`,\s]+(\s+(ASC|DESC))?(\s*,\s*[a-zA-Z0-9_`,\s]+(\s+(ASC|DESC))?)*$/i', $orderBy)) {
-            return false;
-        }
-        
-        return true;
-    }
-
-    private function renderList(array $data): string
-    {
-        if (empty($data)) {
-            return '<div class="info-center-empty">Keine Datensätze gefunden</div>';
-        }
-
-        // Darstellung wie beim Article Widget mit "Recent Articles"
-        $content = '<div class="info-center-recent-articles">';
-        $content .= '<h4>Datensätze</h4>';
-        
-        foreach ($data as $row) {
-            $content .= $this->renderListItem($row);
-        }
-        
-        $content .= '</div>';
-
-        // Link zur Tabellenverwaltung (nur Backend)
-        if (rex::isBackend() && rex::getUser() && rex_addon::get('yform')->isAvailable()) {
-            $params = ['table_name' => $this->customConfig['table_name']];
-            
-            // CSRF-Token auch für Tabellenverwaltung hinzufügen
-            $csrf_token = $this->getCSRFToken($this->customConfig['table_name']);
-            if ($csrf_token) {
-                $params['_csrf_token'] = $csrf_token;
-            }
-            
-            $content .= '<div class="info-center-system-admin-links">';
-            $content .= '<a href="' . rex_url::backendPage('yform/manager/data_edit', $params) . '">';
-            $content .= 'Tabelle verwalten';
-            $content .= '</a>';
-            $content .= '</div>';
-        }
-
-        return $content;
-    }
-
-    private function renderListItem(array $row): string
-    {
-        $linkType = $this->customConfig['link_type'] ?? 'yform';
-        $linkUrl = $this->generateLinkUrl($row, $linkType);
-        
-        // Darstellung wie beim "Zuletzt bearbeitet" Widget
-        $displayFields = $this->getDisplayFields($row);
-        
-        if (empty($displayFields)) {
-            // Fallback: Zeige ID und eventuell andere wichtige Felder
-            $primaryValue = $row['id'] ?? 'Datensatz';
-            $displayFields = [[
-                'name' => 'id',
-                'label' => 'ID',
-                'value' => $primaryValue
-            ]];
-        }
-        
-        $primaryField = reset($displayFields);
-        
-        // Datum ermitteln (createdate, updatedate oder date)
-        $dateField = $row['createdate'] ?? $row['updatedate'] ?? $row['date'] ?? '';
-        $formattedDate = '';
-        if ($dateField) {
-            try {
-                // Try different date formats
-                if (is_numeric($dateField)) {
-                    $formattedDate = date('d.m. H:i', (int)$dateField);
-                } else {
-                    $timestamp = strtotime($dateField);
-                    if ($timestamp !== false) {
-                        $formattedDate = date('d.m. H:i', $timestamp);
-                    }
-                }
-            } catch (\Exception $e) {
-                $formattedDate = '';
-            }
-        }
-        
-        // Zusätzliche Meta-Informationen aus allen Feldern
-        $metaInfo = '';
-        $additionalFields = [];
-        
-        if (count($displayFields) > 1) {
-            // Alle Felder außer dem ersten sammeln
-            for ($i = 1; $i < count($displayFields); $i++) {
-                $field = $displayFields[$i];
-                $additionalFields[] = rex_escape($field['value']);
-            }
-            $metaInfo = implode(' • ', $additionalFields);
-        }
-        
-        $content = '<div class="info-center-recent-article">';
-        
-        if ($linkUrl) {
-            $content .= sprintf(
-                '<a href="%s" title="%s">
-                    <span class="article-name">%s</span>
-                    %s
-                    <span class="article-date">%s</span>
-                </a>',
-                $linkUrl, // URL NICHT escapen
-                rex_escape($primaryField['value']),
-                rex_escape($this->truncateString($primaryField['value'], 30)),
-                $metaInfo ? '<span class="article-meta" style="display: block; font-size: 11px; color: rgba(255,255,255,0.6); margin-top: 2px;">' . $this->truncateString($metaInfo, 50) . '</span>' : '',
-                $formattedDate
-            );
-        } else {
-            $content .= sprintf(
-                '<div style="padding: 6px 8px; border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 4px; background: rgba(255, 255, 255, 0.02);">
-                    <span class="article-name">%s</span>
-                    %s
-                    <span class="article-date" style="float: right;">%s</span>
-                </div>',
-                rex_escape($this->truncateString($primaryField['value'], 30)),
-                $metaInfo ? '<div style="font-size: 11px; color: rgba(255,255,255,0.6); margin-top: 2px;">' . $this->truncateString($metaInfo, 50) . '</div>' : '',
-                $formattedDate
-            );
-        }
-        
-        $content .= '</div>';
-        
-        return $content;
-    }
-
-    private function generateLinkUrl(array $row, string $linkType): string
-    {
-        switch ($linkType) {
-            case 'none':
-                return '';
-                
-            case 'yform':
-                // Check permissions first
-                $user = null;
-                if (rex::isFrontend()) {
-                    // Im Frontend: Backend-User-Session erstellen falls noch nicht vorhanden
-                    $user = rex_backend_login::createUser();
-                } else {
-                    // Im Backend: Direkt aktuellen User verwenden
-                    $user = rex::getUser();
-                }
-                
-                if (!$user) {
-                    return '';
-                }
-                
-                // Check permissions for YForm access
-                $hasPermissions = false;
-                if (rex::isBackend()) {
-                    $hasPermissions = $user->isAdmin() || $user->hasPerm('yform');
-                } else {
-                    // Frontend: Extended permission check for backend users
-                    $hasPermissions = $user->isAdmin() || 
-                                    $user->hasPerm('yform') || 
-                                    $user->hasPerm('structure') || 
-                                    $user->hasPerm('content');
-                }
-                
-                if ($hasPermissions && rex_addon::get('yform')->isAvailable()) {
-                    $tableName = $this->customConfig['table_name'];
-                    $recordId = $row['id'] ?? null;
-                    if ($recordId) {
-                        $params = [
-                            'table_name' => $tableName,
-                            'data_id' => $recordId,
-                            'func' => 'edit'
-                        ];
-                        
-                        // CSRF-Token für YForm hinzufügen (besonders wichtig im Frontend)
-                        $csrf_token = $this->getCSRFToken($tableName);
-                        if ($csrf_token) {
-                            $params['_csrf_token'] = $csrf_token;
-                        }
-                        
-                        return rex_url::backendPage('yform/manager/data_edit', $params);
-                    }
-                }
-                return '';
-                
-            case 'custom':
-                $template = $this->customConfig['link_target'] ?? '';
-                if (!$template) return '';
-                
-                // Platzhalter ersetzen
-                $url = $template;
-                foreach ($row as $field => $value) {
-                    $url = str_replace('{' . $field . '}', urlencode($value), $url);
-                }
-                return $url;
-                
-            case 'url_addon':
-                // URL Addon Schema verwenden
-                if (rex_addon::get('url')->isAvailable()) {
-                    $tableName = $this->customConfig['table_name'];
-                    $recordId = $row['id'] ?? null;
-                    if ($recordId) {
-                        // Versuche URL Addon Profile zu finden
-                        $profiles = rex_sql::factory()->getArray("SELECT namespace FROM rex_url_generator_profile WHERE table_name = ?", [$tableName]);
-                        if (!empty($profiles)) {
-                            $namespace = $profiles[0]['namespace'];
-                            // URL generieren mit URL Addon
-                            if (class_exists('rex_getUrl') && method_exists('rex_getUrl', 'getUrl')) {
-                                return rex_getUrl('', '', ['id' => $recordId], '&');
-                            } elseif (function_exists('rex_getUrl')) {
-                                return rex_getUrl('', '', ['id' => $recordId]);
-                            }
-                        }
-                    }
-                }
-                return '';
-                
-            case 'yrewrite':
-                // YRewrite Schema verwenden
-                if (rex_addon::get('yrewrite')->isAvailable()) {
-                    $tableName = $this->customConfig['table_name'];
-                    $recordId = $row['id'] ?? null;
-                    if ($recordId && class_exists('rex_yrewrite')) {
-                        // Versuche eine passende Artikel-ID zu finden oder default
-                        $articleId = rex_config::get('info_center', 'yrewrite_article_id', 1);
-                        return rex_yrewrite::getFullUrlByArticleId($articleId, '', ['id' => $recordId]);
-                    }
-                }
-                return '';
-                
-            default:
-                return '';
-        }
-    }
-
-    private function getDisplayFields(array $row): array
-    {
-        $fields = [];
-        $selectedFields = $this->customConfig['fields'] ?? [];
-        
-        // Wenn spezifische Felder ausgewählt wurden, diese verwenden
-        // ABER: ID nur anzeigen wenn explizit gewählt (nicht die automatisch hinzugefügte)
-        if (!empty($selectedFields)) {
-            foreach ($selectedFields as $fieldName) {
-                if (isset($row[$fieldName]) && !empty($row[$fieldName])) {
-                    $fields[] = [
-                        'name' => $fieldName,
-                        'label' => $this->getFieldLabel($fieldName),
-                        'value' => $this->formatFieldValue($fieldName, $row[$fieldName])
-                    ];
-                }
-            }
-            return $fields;
-        }
-        
-        // Fallback: Standard-Felder in Prioritätsreihenfolge
-        $priorityFields = ['name', 'title', 'subject', 'email', 'status', 'id'];
-        
-        // Zuerst Priority-Felder
-        foreach ($priorityFields as $fieldName) {
-            if (isset($row[$fieldName]) && !empty($row[$fieldName])) {
-                $fields[] = [
-                    'name' => $fieldName,
-                    'label' => $this->getFieldLabel($fieldName),
-                    'value' => $this->formatFieldValue($fieldName, $row[$fieldName])
-                ];
-            }
-        }
-        
-        // Dann andere Felder (außer System-Felder)
-        $skipFields = ['id', 'createdate', 'updatedate', 'createuser', 'updateuser', 'prio'];
-        foreach ($row as $fieldName => $value) {
-            if (!in_array($fieldName, $priorityFields) && 
-                !in_array($fieldName, $skipFields) && 
-                !empty($value) && 
-                count($fields) < 4) {
-                
-                $fields[] = [
-                    'name' => $fieldName,
-                    'label' => $this->getFieldLabel($fieldName),
-                    'value' => $this->formatFieldValue($fieldName, $value)
-                ];
-            }
-        }
-        
-        return $fields;
-    }
-
-    private function getFieldLabel(string $fieldName): string
-    {
-        // Einfache Label-Generierung
-        $labels = [
-            'name' => 'Name',
-            'title' => 'Titel',
-            'subject' => 'Betreff',
-            'email' => 'E-Mail',
-            'status' => 'Status',
-            'description' => 'Beschreibung',
-            'content' => 'Inhalt'
-        ];
-        
-        return $labels[$fieldName] ?? ucfirst($fieldName);
-    }
-
-    private function formatFieldValue(string $fieldName, $value): string
-    {
-        if (is_null($value)) {
-            return '';
-        }
-        
-        // Lange Texte kürzen
-        $value = (string)$value;
-        if (strlen($value) > 50) {
-            $value = substr($value, 0, 47) . '...';
-        }
-        
-        return $value;
-    }
-
-    private function getCSRFToken(string $tableName): ?string
-    {
-        $csrf_token = null;
-        
-        try {
-            $table = rex_yform_manager_table::get($tableName);
-            if ($table) {
-                if (rex::isBackend()) {
-                    // Im Backend: Verwende standard REDAXO CSRF-Token
-                    $_csrf_key = $table->getCSRFKey();
-                    $_csrf_params = rex_csrf_token::factory($_csrf_key)->getUrlParams();
-                    $csrf_token = $_csrf_params['_csrf_token'];
-                } elseif (rex::isFrontend() && rex_backend_login::hasSession()) {
-                    // Im Frontend: Nur mit Backend-Session
-                    rex::setProperty('redaxo', true);
-                    $_csrf_key = $table->getCSRFKey();
-                    $_csrf_params = rex_csrf_token::factory($_csrf_key)->getUrlParams();
-                    $csrf_token = $_csrf_params['_csrf_token'];
-                    rex::setProperty('redaxo', false);
-                }
-            }
-        } catch (\Exception $e) {
-            // CSRF token generation failed, continue without token
-            $csrf_token = null;
-        }
-        
-        return $csrf_token;
-    }
-
-    private function truncateString(string $string, int $length): string
-    {
-        if (strlen($string) <= $length) {
-            return $string;
-        }
-        
-        return substr($string, 0, $length - 3) . '...';
+        $this->id = 'custom_' . $customId;
+        parent::__construct();
+        $this->customConfig = $config;
+        $this->title = (string) ($config['name'] ?? 'Liste');
+        $this->description = rex_i18n::rawMsg('info_center_custom_description', (string) ($config['table_name'] ?? ''));
     }
 
     public function getPriority(): float
     {
-        // Float-Werte für präzise Positionierung zwischen anderen Widgets
-        return (float)($this->customConfig['priority'] ?? 50);
+        return (float) ($this->customConfig['priority'] ?? 50);
     }
 
     public function isEnabled(): bool
     {
-        return $this->customConfig['enabled'] ?? false;
+        return (bool) ($this->customConfig['enabled'] ?? false) && $this->canView(InfoCenter::user());
+    }
+
+    private function table(): string
+    {
+        return (string) ($this->customConfig['table_name'] ?? '');
+    }
+
+    private function yformTable(): ?rex_yform_manager_table
+    {
+        if (!rex_addon::get('yform')->isAvailable() || !class_exists(rex_yform_manager_table::class)) {
+            return null;
+        }
+
+        return rex_yform_manager_table::get($this->table());
+    }
+
+    private function canView(?rex_user $user): bool
+    {
+        if (!$user || '' === $this->table() || Search::isProtectedTable($this->table())) {
+            return false;
+        }
+        if ($user->isAdmin()) {
+            return true;
+        }
+        $table = $this->yformTable();
+
+        return null !== $table && Search::yformAccess($table, $user, 'VIEW');
+    }
+
+    public function render(): string
+    {
+        $user = InfoCenter::user();
+        if (!$this->canView($user)) {
+            return '';
+        }
+
+        try {
+            $rows = $this->fetch();
+        } catch (Throwable $e) {
+            return $this->wrapContent(Ui::notice(rex_i18n::rawMsg('info_center_custom_error') . ($user?->isAdmin() ? ' ' . $e->getMessage() : ''), 'danger'));
+        }
+
+        if ([] === $rows) {
+            return $this->wrapContent(Ui::empty(rex_i18n::rawMsg('info_center_custom_empty')));
+        }
+
+        $items = [];
+        foreach ($rows as $row) {
+            [$title, $meta] = $this->texts($row);
+            $date = $row['updatedate'] ?? $row['createdate'] ?? $row['date'] ?? null;
+            $time = is_numeric($date) ? (int) $date : (is_string($date) ? strtotime($date) : false);
+            $items[] = Ui::row(
+                $title,
+                $this->link($row, $user),
+                trim($meta . ($time ? ' · ' . date('d.m. H:i', $time) : ''), ' ·'),
+                'record',
+            );
+        }
+
+        $content = Ui::list($items);
+        $table = $this->yformTable();
+        if ($table && $user && Search::yformAccess($table, $user, 'VIEW')) {
+            $content .= Ui::actions([Ui::button(
+                rex_i18n::rawMsg('info_center_action_open_table'),
+                InfoCenter::backendUrl(['page' => 'yform/manager/data_edit', 'table_name' => $this->table(), '_csrf_token' => InfoCenter::backendToken($table->getCSRFKey())]),
+                'table',
+                'ghost',
+            )]);
+        }
+
+        return $this->wrapContent($content);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function fetch(): array
+    {
+        $sql = rex_sql::factory();
+        $table = $this->table();
+        if (!in_array($table, $sql->getTables(), true)) {
+            throw new \RuntimeException(rex_i18n::rawMsg('info_center_custom_table_missing', $table));
+        }
+        $columns = array_column($sql->getArray('SHOW COLUMNS FROM ' . $sql->escapeIdentifier($table)), 'Field');
+
+        $fields = array_values(array_intersect(array_map('strval', (array) ($this->customConfig['fields'] ?? [])), $columns));
+        if (in_array('id', $columns, true) && !in_array('id', $fields, true)) {
+            array_unshift($fields, 'id');
+        }
+        foreach (['updatedate', 'createdate'] as $dateColumn) {
+            if (in_array($dateColumn, $columns, true) && !in_array($dateColumn, $fields, true)) {
+                $fields[] = $dateColumn;
+            }
+        }
+        $select = [] === $fields || 1 === count($fields) ? '*' : implode(', ', array_map($sql->escapeIdentifier(...), $fields));
+
+        $where = '';
+        $filter = trim((string) ($this->customConfig['filter'] ?? ''));
+        if ('' !== $filter) {
+            $filter = self::placeholders($filter);
+            if (!self::isSafeExpression($filter)) {
+                throw new \RuntimeException(rex_i18n::rawMsg('info_center_custom_invalid_filter'));
+            }
+            $where = ' WHERE ' . $filter;
+        }
+
+        $order = trim((string) ($this->customConfig['orderby'] ?? ''));
+        if ('' === $order || !preg_match('/^`?[A-Za-z0-9_]+`?(\s+(ASC|DESC))?(\s*,\s*`?[A-Za-z0-9_]+`?(\s+(ASC|DESC))?)*$/i', $order)) {
+            $order = in_array('id', $columns, true) ? '`id` DESC' : '';
+        }
+
+        $limit = min(50, max(1, (int) ($this->customConfig['limit'] ?? 5)));
+
+        /** @var list<array<string, mixed>> */
+        return $sql->getArray('SELECT ' . $select . ' FROM ' . $sql->escapeIdentifier($table) . $where . ('' !== $order ? ' ORDER BY ' . $order : '') . ' LIMIT ' . $limit);
+    }
+
+    /**
+     * Filter des Admins: keine Unterabfragen, Kommentare, mehrere Anweisungen oder Datei-/Zeitfunktionen.
+     */
+    public static function isSafeExpression(string $sql): bool
+    {
+        if (preg_match('/;|--|#|\/\*/', $sql)) {
+            return false;
+        }
+
+        return !preg_match('/\b(SELECT|UNION|INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|TRUNCATE|REPLACE|GRANT|INTO|OUTFILE|DUMPFILE|LOAD_FILE|SLEEP|BENCHMARK|GET_LOCK|INFORMATION_SCHEMA|EXECUTE|HANDLER|CALL)\b/i', $sql);
+    }
+
+    private static function placeholders(string $filter): string
+    {
+        $date = static fn (string $modify): string => "'" . date('Y-m-d', (int) strtotime($modify)) . "'";
+
+        return strtr($filter, [
+            '{NOW}' => "'" . date('Y-m-d H:i:s') . "'",
+            '{CURRENT_DATE}' => "'" . date('Y-m-d') . "'",
+            '{CURRENT_TIME}' => "'" . date('H:i:s') . "'",
+            '{TODAY}' => "'" . date('Y-m-d') . "'",
+            '{YESTERDAY}' => $date('-1 day'),
+            '{TOMORROW}' => $date('+1 day'),
+            '{WEEK_START}' => $date('monday this week'),
+            '{WEEK_END}' => $date('sunday this week'),
+            '{MONTH_START}' => "'" . date('Y-m-01') . "'",
+            '{MONTH_END}' => "'" . date('Y-m-t') . "'",
+            '{YEAR_START}' => "'" . date('Y-01-01') . "'",
+            '{YEAR_END}' => "'" . date('Y-12-31') . "'",
+            '{7_DAYS_AGO}' => $date('-7 days'),
+            '{30_DAYS_AGO}' => $date('-30 days'),
+            '{1_YEAR_AGO}' => $date('-1 year'),
+            '{NOW_TIMESTAMP}' => (string) time(),
+            '{TODAY_TIMESTAMP}' => (string) strtotime('today'),
+            '{YESTERDAY_TIMESTAMP}' => (string) strtotime('yesterday'),
+            '{TOMORROW_TIMESTAMP}' => (string) strtotime('tomorrow'),
+        ]);
+    }
+
+    /**
+     * Titel und Zusatzzeile aus den gewählten Feldern.
+     *
+     * @param array<string, mixed> $row
+     * @return array{0: string, 1: string}
+     */
+    private function texts(array $row): array
+    {
+        $selected = array_map('strval', (array) ($this->customConfig['fields'] ?? []));
+        $candidates = [] !== $selected ? $selected : ['name', 'title', 'subject', 'email'];
+        $values = [];
+        foreach ($candidates as $field) {
+            if (isset($row[$field]) && is_scalar($row[$field]) && '' !== trim(strip_tags((string) $row[$field])) && !in_array($field, ['createdate', 'updatedate'], true)) {
+                $values[] = mb_strimwidth(trim(strip_tags((string) $row[$field])), 0, 80, '…');
+            }
+        }
+        if ([] === $values) {
+            $values[] = '#' . ($row['id'] ?? '?');
+        }
+
+        $title = (string) array_shift($values);
+        $meta = [] !== $values ? implode(' · ', $values) : (isset($row['id']) ? 'ID ' . (int) $row['id'] : '');
+
+        return [$title, mb_strimwidth($meta, 0, 90, '…')];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private function link(array $row, ?rex_user $user): ?string
+    {
+        $id = (int) ($row['id'] ?? 0);
+        $type = (string) ($this->customConfig['link_type'] ?? 'yform');
+
+        try {
+            switch ($type) {
+                case 'yform':
+                    $table = $this->yformTable();
+                    if (!$table || !$user || $id <= 0 || !Search::yformAccess($table, $user, 'EDIT')) {
+                        return null;
+                    }
+                    return InfoCenter::backendUrl(['page' => 'yform/manager/data_edit', 'table_name' => $this->table(), 'data_id' => $id, 'func' => 'edit', '_csrf_token' => InfoCenter::backendToken($table->getCSRFKey())]);
+
+                case 'custom':
+                    $url = (string) ($this->customConfig['link_target'] ?? '');
+                    foreach ($row as $field => $value) {
+                        $url = str_replace('{' . $field . '}', rawurlencode(is_scalar($value) ? (string) $value : ''), $url);
+                    }
+                    return '' === $url || preg_match('/^\s*(javascript|data|vbscript):/i', $url) ? null : $url;
+
+                case 'url_addon':
+                    if ($id <= 0 || !rex_addon::get('url')->isAvailable() || !class_exists(\Url\Profile::class)) {
+                        return null;
+                    }
+                    $profiles = \Url\Profile::getByTableName($this->table());
+                    $profile = reset($profiles);
+                    return $profile ? Search::abs(rex_getUrl('', '', [$profile->getNamespace() => $id])) : null;
+
+                case 'yrewrite':
+                    if ($id <= 0 || !rex_addon::get('yrewrite')->isAvailable()) {
+                        return null;
+                    }
+                    return rex_yrewrite::getFullUrlByArticleId((int) rex_addon::get('info_center')->getConfig('yrewrite_article_id', 1), '', ['id' => $id]);
+            }
+        } catch (Throwable) {
+            return null;
+        }
+
+        return null;
     }
 }

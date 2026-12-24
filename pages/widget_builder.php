@@ -29,6 +29,16 @@ $widgetId = rex_request('widget_id', 'string', '');
 
 // Widget-Konfigurationen laden
 $customWidgets = $package->getConfig('custom_widgets', []);
+$csrf = \rex_csrf_token::factory('info_center_widget_builder');
+
+// Ändernde Aktionen nur per POST mit gültigem Token
+if (in_array($func, ['clone', 'delete', 'save'], true) && ('post' !== rex_request_method() || !$csrf->isValid())) {
+    echo rex_view::error(\rex_i18n::msg('csrf_token_invalid'));
+    $func = '';
+}
+if ('' !== $widgetId && !isset($customWidgets[$widgetId])) {
+    $widgetId = '';
+}
 
 switch ($func) {
     case 'add':
@@ -67,7 +77,7 @@ switch ($func) {
         if ($result['success']) {
             echo renderWidgetList($package, $result['widgets']);
         } else {
-            echo renderWidgetForm($package, rex_post('widget_id') ? 'edit' : 'add', rex_post('widget_id', 'string', ''), $result['widgets']);
+            echo renderWidgetForm($package, '' !== $widgetId ? 'edit' : 'add', $widgetId, $result['widgets'], array_merge(rex_post('widget_config', 'array', []), ['enabled' => isset(rex_post('widget_config', 'array', [])['enabled'])]));
         }
         break;
     
@@ -182,12 +192,13 @@ function renderWidgetList($package, $customWidgets)
             $content .= '<a href="' . rex_url::currentBackendPage(['func' => 'edit', 'widget_id' => $id]) . '" class="btn btn-xs btn-primary">';
             $content .= '<i class="rex-icon fa-edit"></i> ' . $package->i18n('info_center_widget_edit');
             $content .= '</a> ';
-            $content .= '<a href="' . rex_url::currentBackendPage(['func' => 'clone', 'widget_id' => $id]) . '" class="btn btn-xs btn-success" title="' . $package->i18n('info_center_widget_clone') . '">';
-            $content .= '<i class="rex-icon fa-copy"></i> ' . $package->i18n('info_center_widget_clone');
-            $content .= '</a> ';
-            $content .= '<a href="' . rex_url::currentBackendPage(['func' => 'delete', 'widget_id' => $id]) . '" class="btn btn-xs btn-danger" onclick="return confirm(\'' . $package->i18n('info_center_widget_confirm_delete') . '\');">';
-            $content .= '<i class="rex-icon fa-trash"></i> ' . $package->i18n('info_center_widget_delete');
-            $content .= '</a>';
+            foreach (['clone' => ['btn-success', 'fa-copy', 'info_center_widget_clone'], 'delete' => ['btn-danger', 'fa-trash', 'info_center_widget_delete']] as $action => [$class, $icon, $label]) {
+                $content .= '<form action="' . rex_url::currentBackendPage() . '" method="post" style="display:inline"'
+                    . ('delete' === $action ? ' onsubmit="return confirm(' . rex_escape(json_encode($package->i18n('info_center_widget_confirm_delete'))) . ')"' : '') . '>'
+                    . \rex_csrf_token::factory('info_center_widget_builder')->getHiddenField()
+                    . '<input type="hidden" name="func" value="' . $action . '"><input type="hidden" name="widget_id" value="' . rex_escape($id) . '">'
+                    . '<button type="submit" class="btn btn-xs ' . $class . '"><i class="rex-icon ' . $icon . '"></i> ' . $package->i18n($label) . '</button></form> ';
+            }
             $content .= '</td>';
             $content .= '</tr>';
         }
@@ -206,11 +217,15 @@ function renderWidgetList($package, $customWidgets)
     return $fragment->parse('core/page/section.php');
 }
 
-function renderWidgetForm($package, $func, $widgetId, $customWidgets)
+function renderWidgetForm($package, $func, $widgetId, $customWidgets, array $draft = [])
 {
     $content = '';
     $isEdit = ($func === 'edit' && $widgetId && isset($customWidgets[$widgetId]));
     $widget = $isEdit ? $customWidgets[$widgetId] : [];
+    // Nach einem Fehler die Eingaben behalten
+    if ([] !== $draft) {
+        $widget = array_merge($widget, array_map(static fn ($v) => is_bool($v) || !is_scalar($v) ? $v : (string) $v, $draft));
+    }
     
     // YForm-Tabellen laden
     $yformTables = [];
@@ -303,7 +318,6 @@ function renderWidgetForm($package, $func, $widgetId, $customWidgets)
             <select name="widget_config[after_widget]" class="form-control">
                 <option value="">-- ' . $package->i18n('info_center_widget_select_widget') . ' --</option>
                 <optgroup label="Standard Widgets">
-                    <option value="url"' . ($currentAfterWidget === 'url' ? ' selected' : '') . '>🔗 URL Widget</option>
                     <option value="timetracker"' . ($currentAfterWidget === 'timetracker' ? ' selected' : '') . '>⏱️ Time Tracker</option>
                     <option value="article"' . ($currentAfterWidget === 'article' ? ' selected' : '') . '>📄 Article Widget</option>
                     <option value="upkeep"' . ($currentAfterWidget === 'upkeep' ? ' selected' : '') . '>🛡️ Upkeep Widget</option>
@@ -485,6 +499,7 @@ function renderWidgetForm($package, $func, $widgetId, $customWidgets)
     
     $output = '
     <form action="' . rex_url::currentBackendPage(['func' => 'save']) . '" method="post">
+    ' . \rex_csrf_token::factory('info_center_widget_builder')->getHiddenField() . '
     <input type="hidden" name="widget_id" value="' . rex_escape($widgetId) . '" />
     ' . $output . '
     </form>
@@ -668,7 +683,7 @@ createdate >= \'{TODAY} 09:00:00\' AND createdate <= \'{TODAY} 17:00:00\'</code>
         const widgetId = widgetIdInput ? widgetIdInput.value : "";
         
         // Verwende REDAXO API statt direktem AJAX
-        let apiUrl = "' . rex_url::backendController() . '?rex-api-call=widget_builder&action=get_table_fields&table_name=" + encodeURIComponent(tableName);
+        let apiUrl = "' . rex_url::backendController() . '?rex-api-call=info_center_widget_builder&action=get_table_fields&table_name=" + encodeURIComponent(tableName);
         
         if (widgetId) {
             apiUrl += "&widget_id=" + encodeURIComponent(widgetId);
@@ -724,6 +739,35 @@ function saveWidget($package, $customWidgets)
         ];
     }
     
+    $tableName = (string) $config['table_name'];
+    $filter = trim((string) ($config['filter'] ?? ''));
+    $orderby = trim((string) ($config['orderby'] ?? 'id DESC'));
+    $linkType = (string) ($config['link_type'] ?? 'yform');
+    $linkTarget = trim((string) ($config['link_target'] ?? ''));
+    $visibility = (string) ($config['visibility'] ?? 'both');
+    $error = null;
+    if (!in_array($tableName, \rex_sql::factory()->getTables(), true) || Search::isProtectedTable($tableName)) {
+        $error = $package->i18n('info_center_widget_table');
+    } elseif ('' !== $filter && !Widgets\CustomListWidget::isSafeExpression($filter)) {
+        $error = $package->i18n('info_center_widget_filter_conditions');
+    } elseif ('' !== $orderby && !preg_match('/^[A-Za-z0-9_]+(\s+(ASC|DESC))?(\s*,\s*[A-Za-z0-9_]+(\s+(ASC|DESC))?)*$/i', $orderby)) {
+        $error = 'ORDER BY';
+    } elseif (!in_array($linkType, ['none', 'yform', 'url_addon', 'yrewrite', 'custom'], true)) {
+        $error = $package->i18n('info_center_widget_link_type');
+    } elseif ('custom' === $linkType && preg_match('/^\s*(javascript|data|vbscript):/i', $linkTarget)) {
+        $error = $package->i18n('info_center_widget_link_custom');
+    }
+    if (!in_array($visibility, ['both', 'backend', 'frontend'], true)) {
+        $visibility = 'both';
+    }
+    if (null !== $error) {
+        return [
+            'success' => false,
+            'message' => rex_view::error(rex_escape($error) . ': ' . $package->i18n('info_center_widget_invalid')),
+            'widgets' => $customWidgets,
+        ];
+    }
+
     // Widget-ID generieren falls neu
     if (!$widgetId) {
         $widgetId = 'custom_' . uniqid();
@@ -769,19 +813,19 @@ function saveWidget($package, $customWidgets)
     
     // Widget-Konfiguration speichern
     $customWidgets[$widgetId] = [
-        'name' => $config['name'],
-        'table_name' => $config['table_name'],
+        'name' => mb_substr(trim((string) $config['name']), 0, 100),
+        'table_name' => $tableName,
         'limit' => max(1, min(50, (int)($config['limit'] ?? 5))),
         'priority' => $priority,
         'position' => $position,
         'after_widget' => $config['after_widget'] ?? '',
         'enabled' => isset($config['enabled']),
-        'fields' => $fieldsArray, // Verwende die separat abgerufenen Felder
-        'filter' => trim($config['filter'] ?? ''),
-        'orderby' => trim($config['orderby'] ?? 'id DESC'),
-        'link_type' => $config['link_type'] ?? 'yform',
-        'link_target' => trim($config['link_target'] ?? ''),
-        'visibility' => $config['visibility'] ?? 'both',
+        'fields' => array_values(array_filter(array_map('strval', $fieldsArray), static fn (string $f): bool => 1 === preg_match('/^[A-Za-z0-9_]{1,64}$/', $f))),
+        'filter' => $filter,
+        'orderby' => $orderby,
+        'link_type' => $linkType,
+        'link_target' => $linkTarget,
+        'visibility' => $visibility,
         'created' => $customWidgets[$widgetId]['created'] ?? date('Y-m-d H:i:s'),
         'updated' => date('Y-m-d H:i:s')
     ];
