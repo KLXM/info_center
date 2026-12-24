@@ -449,6 +449,10 @@
         this.fetchJson(url).then(function (data) {
             if (!data || !data.success) { return; }
             self.renderActions(data.actions || [], data.subject || {});
+            // Strukturbaum der neuen Position folgen (PJAX-Wechsel in der Struktur)
+            var before = self.cfg.article ? self.cfg.article.id : 0;
+            self.cfg.article = data.article || null;
+            if (self.treeLoaded && (self.cfg.article ? self.cfg.article.id : 0) !== before) { self.markCurrent(); self.expandCurrent(true); }
         });
         // Issue-Tracker-Formular: aktuelle Seite übernehmen
         this.root.querySelectorAll('[data-ic-it]').forEach(syncIssuePage);
@@ -923,12 +927,27 @@
         return Promise.resolve();
     };
 
-    App.prototype.expandCurrent = function () {
+    App.prototype.markCurrent = function () {
+        var id = this.cfg.article ? String(this.cfg.article.id) : '';
+        this.root.querySelectorAll('[data-ic-tree-root] li[data-id]').forEach(function (li) {
+            var node = li.querySelector(':scope > .ic-node');
+            if (node) { node.classList.toggle('is-current', li.dataset.id === id); }
+        });
+    };
+
+    App.prototype.expandCurrent = function (collapseOthers) {
         var a = this.cfg.article;
         if (!a) { return; }
         var self = this;
         this.fetchJson(this.cfg.api.tree + '&path=' + a.id + '&clang=' + this.treeClang).then(function (data) {
             var ids = (data && data.path) || [];
+            if (collapseOthers) {
+                var keep = ids.map(String);
+                self.root.querySelectorAll('[data-ic-tree-root] .ic-node[aria-expanded="true"]').forEach(function (node) {
+                    var li = node.parentNode;
+                    if (keep.indexOf(li.dataset.id) === -1) { self.toggleNode(li); }
+                });
+            }
             var chain = Promise.resolve();
             ids.forEach(function (id) {
                 chain = chain.then(function () {

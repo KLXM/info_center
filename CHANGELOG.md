@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.1] - 2026-12-24
+
+### Fixed
+- **Struktur-Baum folgt der aktuellen Position:** Wechselt man im Backend die Kategorie (Seitenwechsel ohne
+  Neuladen), klappt der Baum jetzt bis zur neuen Kategorie auf und markiert sie. Zweige, die nicht mehr auf dem
+  Weg liegen, werden zugeklappt. Bisher blieb der Baum auf der Position stehen, mit der die Seite geladen wurde.
+
 ## [3.0.0] - 2026-12-24
 
 Neu geschriebene Oberfläche. Einstellungen, Widget-Reihenfolge und eigene Widgets aus Version 2 werden übernommen.
