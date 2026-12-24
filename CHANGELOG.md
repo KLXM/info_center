@@ -1,45 +1,12 @@
 # Changelog
 
-## [3.0.0-beta5] - 2026-12-24
-
-### Removed
-- Knopf „Metadaten“ in der Aktionsleiste. Die Metadaten stehen in der Artikelbearbeitung, die „Artikel bearbeiten“
-  ohnehin öffnet.
-
-## [3.0.0-beta4] - 2026-12-24
-
-### Fixed
-- „Metadaten“ führte auf die nicht mehr vorhandene Seite `content/metainfo`. Der Knopf öffnet jetzt die
-  Artikelbearbeitung, scrollt zu den Metadaten in der Seitenleiste, klappt sie bei Bedarf auf und setzt den Fokus
-  in das erste Feld.
-
-## [3.0.0-beta3] - 2026-12-24
-
-### Added
-- **Mini-Zeiterfassung:** Läuft oder pausiert die Zeiterfassung und ist das Info Center geschlossen, zeigt eine kleine
-  Leiste unter dem Griff die Zeit mit Pause/Weiter und Beenden; ein Klick auf die Zeit öffnet das Info Center.
-
-### Fixed
-- „Website öffnen“ im Backend führte ohne geöffneten Artikel (Struktur-Startseite, andere AddOns) auf `/index.php`
-  und damit mit YRewrite auf eine 404-Seite. Jetzt: Artikel, sonst Kategorie der Strukturansicht, sonst Startseite
-  der aktuellen Domain.
-- Ein Klick neben das Info Center schließt es wieder (nicht beim Anpassen und nicht in Dialogen, die aus dem
-  Info Center geöffnet wurden).
-
-## [3.0.0-beta2] - 2026-12-24
-
-### Fixed
-- Ältere Widgets anderer AddOns (noch nicht auf Version 3 umgestellt) übernehmen nicht mehr Überschriften und
-  Abstände der Website oder des Backends: Kopf, Titel und Inhalt sehen aus wie bei den übrigen Widgets, sie
-  lassen sich zuklappen und folgen der dunklen Darstellung.
-
-## [3.0.0-beta1] - 2026-12-24
+## [3.0.0] - 2026-12-24
 
 Neu geschriebene Oberfläche. Einstellungen, Widget-Reihenfolge und eigene Widgets aus Version 2 werden übernommen.
 
 ### Added
 - **Aktionen zuerst:** Oben im Info Center steht, was auf der aktuellen Seite Sinn ergibt. Auf der Website
-  „Datensatz bearbeiten“ für Seiten des url-AddOns bzw. „Artikel bearbeiten“, dazu Metadaten, Struktur und Tabelle;
+  „Datensatz bearbeiten“ für Seiten des url-AddOns bzw. „Artikel bearbeiten“, dazu Struktur und Tabelle;
   im Backend „Ansehen“ für den Artikel oder Datensatz, der gerade bearbeitet wird. Alt+E löst die erste Aktion aus.
   Eigene Aktionen über den Extension Point `INFO_CENTER_CONTEXT_ACTIONS`.
 - **Suche als Befehlspalette** (⌘K / Strg+K): Struktur, Medien (mit Vorschau), YForm-Datensätze, Backend-Seiten,
@@ -53,7 +20,9 @@ Neu geschriebene Oberfläche. Einstellungen, Widget-Reihenfolge und eigene Widge
 - **Kopfzeile mit Symbolen** (Zeiterfassung, Darstellung, Anpassen, Backend bzw. Website, Schließen) und einem
   Umschalter zwischen Widgets und Struktur. Im Reiter Struktur ersetzt der Filter das Suchfeld und bleibt beim
   Scrollen oben.
-- **Zeiterfassung nur bei Bedarf:** über das Uhr-Symbol in der Kopfzeile (Alt+T) ein- und ausblenden.
+- **Zeiterfassung nur bei Bedarf:** über das Uhr-Symbol in der Kopfzeile (Alt+T) ein- und ausblenden. Läuft oder
+  pausiert die Uhr bei geschlossenem Info Center, zeigt eine kleine Leiste unter dem Griff die Zeit mit Pause/Weiter
+  und Beenden.
 - Hell, dunkel oder automatisch (Alt+D), Tastaturkürzel-Übersicht mit `?`.
 - Bausteine für Widgets (`KLXM\InfoCenter\Ui`), eigene Symbole (`KLXM\InfoCenter\Icon`), Script-Schnittstelle
   `InfoCenter.widget(id, fn)`, eigene Stylesheets und Scripte je Widget.
@@ -62,7 +31,10 @@ Neu geschriebene Oberfläche. Einstellungen, Widget-Reihenfolge und eigene Widge
 ### Changed
 - **Unabhängig vom Layout:** Das Info Center liegt im Shadow DOM; Styles der Website oder des Backends wirken nicht
   mehr hinein. Gestaltung angelehnt an mediaplace, keine Glaseffekte mehr.
-- Ältere Widgets anderer AddOns laufen weiter (Slot im normalen DOM, CSS-Variablen von Version 2 bleiben gesetzt).
+- Ältere Widgets anderer AddOns laufen weiter (Slot im normalen DOM, CSS-Variablen von Version 2 bleiben gesetzt);
+  Kopf, Titel und Abstände bekommen sie vom Info Center, Zuklappen inklusive.
+- „Website öffnen“ im Backend führt ohne geöffneten Artikel zur Kategorie bzw. zur Startseite der aktuellen Domain.
+- Ein Klick neben das Info Center schließt es.
 - Widgets laden erst, wenn das Info Center geöffnet wird; lesende Abrufe halten die Session nicht mehr auf
   (parallele Seitenaufrufe warten nicht).
 - Artikel-Widget zeigt auf der Website Angaben zur aktuellen Seite; Upkeep-Widget zeigt die tatsächlichen
@@ -75,6 +47,7 @@ Neu geschriebene Oberfläche. Einstellungen, Widget-Reihenfolge und eigene Widge
 - Texte vollständig auf Deutsch und Englisch.
 
 ### Removed
+- Knopf „Metadaten“ (die Metadaten stehen in der Artikelbearbeitung).
 - Such-, Struktur- und URL-Widget (ersetzt durch Suche und Struktur-Reiter), alte Einstellungen für Schriftgröße
   und Position des Griffs.
 
