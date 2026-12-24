@@ -124,8 +124,9 @@ final class ContextActions
                 'meta' => 'ID ' . $article->getId(),
                 'online' => $article->isOnline(),
             ];
-            $this->add('view', rex_i18n::rawMsg('info_center_action_view'), $article->getUrl(), 'eye', true, true);
+            // Auf der Strukturseite keine Aktionen: dort wird navigiert, der Baum bietet „Ansehen“ je Eintrag
             if (str_starts_with($page, 'content/')) {
+                $this->add('view', rex_i18n::rawMsg('info_center_action_view'), $article->getUrl(), 'eye', true, true);
                 $this->add('structure', rex_i18n::rawMsg('info_center_action_structure'), InfoCenter::backendUrl(['page' => 'structure', 'category_id' => $article->getCategoryId(), 'clang' => $article->getClangId()]), 'tree', false);
             }
             return;
