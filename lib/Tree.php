@@ -22,9 +22,70 @@ final class Tree
 {
     private int $clang;
 
-    public function __construct(private readonly rex_user $user, int $clang)
+    /** Mountpoint der gewählten YRewrite-Domain (0 = alle Domains). */
+    private int $mount = 0;
+
+    public function __construct(private readonly rex_user $user, int $clang, int $domain = 0)
     {
         $this->clang = rex_clang::exists($clang) ? $clang : rex_clang::getStartId();
+        if ($domain > 0) {
+            foreach (self::domainList() as $item) {
+                if ($item['id'] === $domain && $this->canSee($item['mount'])) {
+                    $this->mount = $item['mount'];
+                }
+            }
+        }
+    }
+
+    /**
+     * YRewrite-Domains mit eigenem Mountpoint, die der Benutzer sehen darf (für den Domain-Filter).
+     *
+     * @return list<array{id: int, name: string, mount: int}>
+     */
+    public function domains(): array
+    {
+        return array_values(array_filter(self::domainList(), fn (array $item): bool => $this->canSee($item['mount'])));
+    }
+
+    /**
+     * Domain eines Artikels: die Domain mit dem tiefsten Mountpoint auf seinem Pfad (0 = keine).
+     */
+    public static function domainOf(rex_article $article): int
+    {
+        $domains = self::domainList();
+        if ([] === $domains) {
+            return 0;
+        }
+        $ids = array_map('intval', array_filter(explode('|', (string) $article->getPath())));
+        $ids[] = $article->getId();
+        foreach (array_reverse($ids) as $id) {
+            foreach ($domains as $item) {
+                if ($item['mount'] === $id) {
+                    return $item['id'];
+                }
+            }
+        }
+
+        return 0;
+    }
+
+    /**
+     * @return list<array{id: int, name: string, mount: int}>
+     */
+    private static function domainList(): array
+    {
+        if (!rex_addon::get('yrewrite')->isAvailable()) {
+            return [];
+        }
+        $list = [];
+        foreach (rex_yrewrite::getDomains() as $domain) {
+            $mount = (int) $domain->getMountId();
+            if ($mount > 0 && rex_category::get($mount)) {
+                $list[] = ['id' => (int) $domain->getId(), 'name' => (string) $domain->getName(), 'mount' => $mount];
+            }
+        }
+
+        return $list;
     }
 
     /**
@@ -35,6 +96,12 @@ final class Tree
         $perm = $this->user->getComplexPerm('structure');
         $items = [];
 
+        if (0 === $categoryId && $this->mount > 0) {
+            // Domain gewählt: nur ihr Mountpoint als oberste Ebene
+            $category = rex_category::get($this->mount, $this->clang);
+
+            return $category ? [$this->categoryNode($category)] : [];
+        }
         if (0 === $categoryId) {
             $categories = $this->rootCategories();
             $articles = $this->user->isAdmin() || ($perm->hasCategoryPerm(0)) ? rex_article::getRootArticles(false, $this->clang) : [];
@@ -90,11 +157,17 @@ final class Tree
      */
     public function filter(string $term): array
     {
+        $like = '%' . addcslashes($term, '%_\\') . '%';
+        $where = 'clang_id = ? AND (name LIKE ? OR catname LIKE ?)';
+        $params = [$this->clang, $like, $like];
+        if ($this->mount > 0) {
+            // nur innerhalb der gewählten Domain suchen
+            $where .= ' AND (id = ? OR path LIKE ?)';
+            $params[] = $this->mount;
+            $params[] = '%|' . $this->mount . '|%';
+        }
         $sql = \rex_sql::factory();
-        $rows = $sql->getArray(
-            'SELECT id FROM ' . \rex::getTable('article') . ' WHERE clang_id = ? AND (name LIKE ? OR catname LIKE ?) ORDER BY priority LIMIT 100',
-            [$this->clang, '%' . addcslashes($term, '%_\\') . '%', '%' . addcslashes($term, '%_\\') . '%'],
-        );
+        $rows = $sql->getArray('SELECT id FROM ' . \rex::getTable('article') . ' WHERE ' . $where . ' ORDER BY priority LIMIT 100', $params);
         $items = [];
         foreach ($rows as $row) {
             $article = rex_article::get((int) $row['id'], $this->clang);

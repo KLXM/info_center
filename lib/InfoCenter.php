@@ -19,6 +19,7 @@ use rex_url;
 use rex_user;
 use Throwable;
 
+use function count;
 use function in_array;
 use function is_array;
 
@@ -533,6 +534,32 @@ class InfoCenter
     }
 
     /**
+     * Artikel-Kontext für das Script (auch nach PJAX-Wechseln).
+     *
+     * @return array{id: int, clang: int, category: int, domain: int}|null
+     */
+    public static function articleData(?rex_article $article): ?array
+    {
+        if (!$article) {
+            return null;
+        }
+
+        return ['id' => $article->getId(), 'clang' => $article->getClangId(), 'category' => $article->getCategoryId(), 'domain' => Tree::domainOf($article)];
+    }
+
+    /**
+     * Domains für den Filter im Struktur-Reiter, nur wenn es mehr als eine gibt.
+     *
+     * @return list<array{id: int, name: string, mount: int}>
+     */
+    private static function treeDomains(rex_user $user): array
+    {
+        $domains = (new Tree($user, rex_clang::getCurrentId()))->domains();
+
+        return count($domains) > 1 ? $domains : [];
+    }
+
+    /**
      * Daten für das Script.
      *
      * @param array<string, mixed> $prefs
@@ -550,9 +577,10 @@ class InfoCenter
 
         $config = [
             'context' => $frontend ? 'frontend' : 'backend',
-            'article' => $article ? ['id' => $article->getId(), 'clang' => $article->getClangId(), 'category' => $article->getCategoryId()] : null,
+            'article' => self::articleData($article),
             'clang' => $article ? $article->getClangId() : rex_clang::getCurrentId(),
             'clangs' => $clangs,
+            'domains' => $frontend ? [] : self::treeDomains($user),
             'user' => ['id' => (int) $user->getId(), 'admin' => $user->isAdmin(), 'name' => (string) ($user->getName() ?: $user->getLogin())],
             'prefs' => $prefs,
             'widgets' => $gallery,
@@ -595,7 +623,7 @@ class InfoCenter
             'offline', 'customize', 'customize_done', 'customize_hidden', 'customize_add', 'customize_remove', 'customize_drag', 'customize_empty',
             'collapse', 'expand', 'saved', 'error', 'copied', 'shortcuts', 'shortcut_search', 'shortcut_toggle', 'shortcut_edit', 'shortcut_theme',
             'shortcut_timetracker', 'shortcut_help', 'shortcut_close', 'shortcut_navigate', 'shortcut_open', 'shortcut_scope', 'shortcut_favorite',
-            'theme_auto', 'theme_light', 'theme_dark', 'width', 'tree_loading', 'tree_empty', 'tree_filter', 'timetracker_on', 'timetracker_off',
+            'theme_auto', 'theme_light', 'theme_dark', 'width', 'tree_loading', 'tree_empty', 'tree_filter', 'tree_domain', 'tree_domain_all', 'tree_domain_auto', 'tree_domain_auto_on', 'tree_domain_auto_off', 'timetracker_on', 'timetracker_off',
             'cmd_clearcache', 'cmd_clearcache_done', 'cmd_users', 'cmd_mediasize', 'cmd_log', 'cmd_password', 'cmd_timestamp', 'cmd_blindtext',
             'cmd_calc', 'cmd_px', 'cmd_docs', 'cmd_url', 'cmd_new_article', 'cmd_upload', 'cmd_run', 'cmd_user_create', 'cmd_user_disable',
             'cmd_user_enable', 'cmd_passwd', 'cmd_copy_hint', 'cmd_confirm', 'cmd_back', 'actions_more', 'customize_short', 'side', 'title', 'theme', 'settings',

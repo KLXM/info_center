@@ -452,7 +452,7 @@
             // Strukturbaum der neuen Position folgen (PJAX-Wechsel in der Struktur)
             var before = self.cfg.article ? self.cfg.article.id : 0;
             self.cfg.article = data.article || null;
-            if (self.treeLoaded && (self.cfg.article ? self.cfg.article.id : 0) !== before) { self.markCurrent(); self.expandCurrent(true); }
+            if (self.treeLoaded && (self.cfg.article ? self.cfg.article.id : 0) !== before && !self.followDomain()) { self.markCurrent(); self.expandCurrent(true); }
         });
         // Issue-Tracker-Formular: aktuelle Seite übernehmen
         this.root.querySelectorAll('[data-ic-it]').forEach(syncIssuePage);
@@ -833,7 +833,20 @@
                 return '<option value="' + c.id + '"' + (c.id === self.cfg.clang ? ' selected' : '') + '>' + esc(c.code) + '</option>';
             }).join('') + '</select>';
         }
-        box.innerHTML = '<div class="ic-tree__tools"><label class="ic-tree__filter">' + this.icon('search') + '<input type="search" data-ic-tree-filter placeholder="' + esc(this.t.tree_filter) + '" aria-label="' + esc(this.t.tree_filter) + '"></label>' + clangSelect + '</div><ul data-ic-tree-root role="tree"></ul>';
+        // Domain-Filter (YRewrite, nur bei mehreren Domains)
+        var domains = this.cfg.domains || [];
+        var domainTools = '';
+        this.treeDomain = 0;
+        if (domains.length > 1) {
+            var a = this.cfg.article;
+            var start = this.prefs.domain_auto && a && a.domain ? a.domain : this.prefs.domain;
+            this.treeDomain = this.domainMount(start) ? start : 0;
+            domainTools = '<div class="ic-tree__domain"><select data-ic-tree-domain aria-label="' + esc(this.t.tree_domain) + '">' +
+                '<option value="0">' + esc(this.t.tree_domain_all) + '</option>' +
+                domains.map(function (d) { return '<option value="' + d.id + '"' + (d.id === self.treeDomain ? ' selected' : '') + '>' + esc(d.name) + '</option>'; }).join('') +
+                '</select><button type="button" class="ic-iconbtn" data-ic-tree-auto aria-pressed="' + (this.prefs.domain_auto ? 'true' : 'false') + '" title="' + esc(this.t.tree_domain_auto) + '" aria-label="' + esc(this.t.tree_domain_auto) + '">' + this.icon('refresh') + '</button></div>';
+        }
+        box.innerHTML = '<div class="ic-tree__tools">' + domainTools + '<label class="ic-tree__filter">' + this.icon('search') + '<input type="search" data-ic-tree-filter placeholder="' + esc(this.t.tree_filter) + '" aria-label="' + esc(this.t.tree_filter) + '"></label>' + clangSelect + '</div><ul data-ic-tree-root role="tree"></ul>';
         this.treeClang = this.cfg.clang;
         var rootList = box.querySelector('[data-ic-tree-root]');
 
@@ -858,8 +871,8 @@
         var filter = box.querySelector('[data-ic-tree-filter]');
         filter.addEventListener('input', debounce(function () {
             var q = filter.value.trim();
-            if (!q) { rootList.innerHTML = ''; self.loadChildren(rootList, 0).then(function () { self.expandCurrent(); }); return; }
-            self.fetchJson(self.cfg.api.tree + '&q=' + encodeURIComponent(q) + '&clang=' + self.treeClang).then(function (data) {
+            if (!q) { self.reloadTree(); return; }
+            self.fetchJson(self.cfg.api.tree + '&q=' + encodeURIComponent(q) + self.treeParams()).then(function (data) {
                 rootList.innerHTML = '';
                 (data.items || []).forEach(function (n) { rootList.appendChild(self.treeNode(n, true)); });
                 if (!(data.items || []).length) { rootList.innerHTML = '<li class="ic-empty">' + esc(self.t.tree_empty) + '</li>'; }
@@ -869,18 +882,72 @@
         if (sel) {
             sel.addEventListener('change', function () {
                 self.treeClang = parseInt(sel.value, 10);
-                rootList.innerHTML = '';
-                self.loadChildren(rootList, 0);
+                self.reloadTree();
+            });
+        }
+        var domainSel = box.querySelector('[data-ic-tree-domain]');
+        if (domainSel) {
+            domainSel.addEventListener('change', function () { self.setTreeDomain(parseInt(domainSel.value, 10) || 0, true); });
+            box.querySelector('[data-ic-tree-auto]').addEventListener('click', function (e) {
+                self.prefs.domain_auto = !self.prefs.domain_auto;
+                e.currentTarget.setAttribute('aria-pressed', self.prefs.domain_auto ? 'true' : 'false');
+                self.toast(self.prefs.domain_auto ? self.t.tree_domain_auto_on : self.t.tree_domain_auto_off);
+                self.savePrefs();
+                self.followDomain();
             });
         }
 
-        this.loadChildren(rootList, 0).then(function () { self.expandCurrent(); });
+        this.reloadTree();
+    };
+
+    App.prototype.treeParams = function () {
+        return '&clang=' + this.treeClang + '&domain=' + (this.treeDomain || 0);
+    };
+
+    App.prototype.domainMount = function (id) {
+        var d = (this.cfg.domains || []).filter(function (x) { return x.id === id; })[0];
+        return d ? d.mount : 0;
+    };
+
+    // Oberste Ebene neu laden (bzw. die Suche neu ausführen), dann zur aktuellen Position aufklappen
+    App.prototype.reloadTree = function () {
+        var self = this;
+        var filter = this.root.querySelector('[data-ic-tree-filter]');
+        if (filter && filter.value.trim()) { filter.dispatchEvent(new Event('input')); return; }
+        var rootList = this.root.querySelector('[data-ic-tree-root]');
+        this.loadChildren(rootList, 0).then(function () { return self.openDomainRoot(); }).then(function () { self.expandCurrent(); });
+    };
+
+    // Bei gewählter Domain ihren Mountpoint aufklappen
+    App.prototype.openDomainRoot = function () {
+        var mount = this.domainMount(this.treeDomain);
+        var li = mount ? this.root.querySelector('[data-ic-tree-root] > li[data-id="' + mount + '"]') : null;
+        if (li && li.querySelector('.ic-node').getAttribute('aria-expanded') !== 'true') { return this.toggleNode(li); }
+        return Promise.resolve();
+    };
+
+    App.prototype.setTreeDomain = function (id, save) {
+        this.treeDomain = this.domainMount(id) ? id : 0;
+        var sel = this.root.querySelector('[data-ic-tree-domain]');
+        if (sel) { sel.value = String(this.treeDomain); }
+        if (save) { this.prefs.domain = this.treeDomain; this.savePrefs(); }
+        this.reloadTree();
+    };
+
+    // Automatisch zur Domain der aktuellen Seite wechseln; true, wenn gewechselt wurde
+    App.prototype.followDomain = function () {
+        var d = this.cfg.article ? this.cfg.article.domain : 0;
+        if (this.prefs.domain_auto && d && d !== this.treeDomain && this.domainMount(d)) {
+            this.setTreeDomain(d, false);
+            return true;
+        }
+        return false;
     };
 
     App.prototype.loadChildren = function (ul, categoryId) {
         var self = this;
         ul.innerHTML = '<li class="ic-empty">' + esc(this.t.tree_loading) + '</li>';
-        return this.fetchJson(this.cfg.api.tree + '&category_id=' + categoryId + '&clang=' + this.treeClang).then(function (data) {
+        return this.fetchJson(this.cfg.api.tree + '&category_id=' + categoryId + this.treeParams()).then(function (data) {
             ul.innerHTML = '';
             var items = (data && data.items) || [];
             if (!items.length) { ul.innerHTML = '<li class="ic-empty">' + esc(self.t.tree_empty) + '</li>'; }
@@ -945,15 +1012,17 @@
 
     App.prototype.expandCurrent = function (collapseOthers) {
         var a = this.cfg.article;
+        // Mountpoint der gewählten Domain bleibt offen
+        var keep = this.treeDomain ? [String(this.domainMount(this.treeDomain))] : [];
         // Hauptebene: kein aktueller Artikel, alles zuklappen
         if (!a) {
-            if (collapseOthers) { this.collapseTree([]); }
+            if (collapseOthers) { this.collapseTree(keep); }
             return;
         }
         var self = this;
-        this.fetchJson(this.cfg.api.tree + '&path=' + a.id + '&clang=' + this.treeClang).then(function (data) {
+        this.fetchJson(this.cfg.api.tree + '&path=' + a.id + this.treeParams()).then(function (data) {
             var ids = (data && data.path) || [];
-            if (collapseOthers) { self.collapseTree(ids.map(String)); }
+            if (collapseOthers) { self.collapseTree(ids.map(String).concat(keep)); }
             var chain = Promise.resolve();
             ids.forEach(function (id) {
                 chain = chain.then(function () {
