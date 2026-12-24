@@ -237,6 +237,7 @@
         this.panel.setAttribute('data-open', 'true');
         this.root.querySelector('.ic-launcher').setAttribute('aria-expanded', 'true');
         session('ic.open', '1');
+        if (this.timetracker) { this.timetracker.renderMini(); }
         this.loadLazyWidgets();
         if (this.prefs.tab === 'structure') { this.loadTree(); }
         if (focus === true) {
@@ -252,6 +253,7 @@
         var launcher = this.root.querySelector('.ic-launcher');
         launcher.setAttribute('aria-expanded', 'false');
         session('ic.open', '0');
+        if (this.timetracker) { this.timetracker.renderMini(); }
         if (this.root.activeElement && this.panel.contains(this.root.activeElement)) { launcher.focus({ preventScroll: true }); }
     };
 
@@ -343,6 +345,22 @@
         });
 
         document.addEventListener('keydown', function (e) { self.onKey(e); }, true);
+
+        // Klick neben die Leiste schließt sie – nicht bei Dialogen, die aus dem Info Center heraus geöffnet wurden
+        // (Uppy, Issue Tracker, Bootstrap-Modals, Bestätigungen) und nicht beim Anpassen.
+        document.addEventListener('pointerdown', function (e) {
+            if (!self.isOpen() || self.editing || e.button !== 0) { return; }
+            var path = e.composedPath ? e.composedPath() : [e.target];
+            if (path.indexOf(self.host) !== -1) { return; }
+            for (var i = 0; i < path.length; i++) {
+                var n = path[i];
+                if (n && n.nodeType === 1 && (n.getAttribute('role') === 'dialog' || n.getAttribute('aria-modal') === 'true'
+                    || (n.classList && (n.classList.contains('modal') || n.classList.contains('uppy-Dashboard') || n.classList.contains('swal2-container'))))) {
+                    return;
+                }
+            }
+            self.close();
+        });
 
         // Tasten aus Eingabefeldern des Info Centers nicht an die Seite weiterreichen: durch den Shadow DOM
         // sehen Tastenkürzel-Skripte der Seite sonst nur <info-center> als Ziel und reagieren auf Buchstaben.
@@ -1506,13 +1524,16 @@
         this.app = app;
         this.el = app.root.querySelector('[data-ic-tt]');
         this.btn = app.root.querySelector('[data-ic-cmd="timetracker"]');
+        this.mini = app.root.querySelector('[data-ic-mini]');
         if (!this.el) { return; }
         var self = this;
         this.state = store(TT_KEY) || { status: 'idle', start: 0, elapsed: 0 };
-        this.el.addEventListener('click', function (e) {
+        var onClick = function (e) {
             var b = e.target.closest('[data-tt]');
             if (b) { self[b.getAttribute('data-tt')](); }
-        });
+        };
+        this.el.addEventListener('click', onClick);
+        if (this.mini) { this.mini.addEventListener('click', onClick); }
         ['pointerdown', 'keydown', 'scroll'].forEach(function (type) {
             document.addEventListener(type, function () { self.lastActivity = Date.now(); }, { passive: true, capture: true });
         });
@@ -1567,7 +1588,19 @@
         try { return parseInt(localStorage.getItem('infocenter_timetracker_daily_' + date.toDateString()), 10) || 0; } catch (e) { return 0; }
     };
     TimeTracker.prototype.renderTime = function () {
-        this.el.querySelector('[data-tt-time]').textContent = this.fmt(this.now(), true);
+        var time = this.fmt(this.now(), true);
+        this.el.querySelector('[data-tt-time]').textContent = time;
+        if (this.mini) { this.mini.querySelector('[data-tt-time]').textContent = time; }
+    };
+    /** Mini-Anzeige: sichtbar, solange die Uhr läuft oder pausiert ist und das Info Center geschlossen ist */
+    TimeTracker.prototype.renderMini = function () {
+        if (!this.mini) { return; }
+        var st = this.state.status;
+        this.mini.hidden = st === 'idle' || this.app.isOpen();
+        this.mini.classList.toggle('is-running', st === 'running');
+        this.mini.classList.toggle('is-paused', st === 'paused');
+        this.mini.querySelector('[data-tt="start"]').hidden = st === 'running';
+        this.mini.querySelector('[data-tt="pause"]').hidden = st !== 'running';
     };
     TimeTracker.prototype.render = function () {
         var st = this.state.status;
@@ -1592,6 +1625,7 @@
         }
         this.el.querySelector('[data-tt-week]').textContent = this.fmt(week + this.now());
         if (this.btn) { this.btn.classList.toggle('is-running', st === 'running' && !this.app.prefs.timetracker); }
+        this.renderMini();
     };
 
     // ------------------------------------------------------------------------------------------------------

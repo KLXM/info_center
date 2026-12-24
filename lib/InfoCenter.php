@@ -6,6 +6,8 @@ use rex;
 use rex_addon;
 use rex_article;
 use rex_backend_login;
+use rex_be_controller;
+use rex_category;
 use rex_clang;
 use rex_csrf_token;
 use rex_extension;
@@ -332,6 +334,7 @@ class InfoCenter
             . '<script type="application/json" data-ic-config>' . json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . '</script>'
             . '<div class="ic" hidden data-theme="' . $prefs['theme'] . '" data-width="' . $prefs['width'] . '" data-side="' . $prefs['side'] . '" data-context="' . ($frontend ? 'frontend' : 'backend') . '">'
             . $this->launcher($actions, $frontend)
+            . (null !== $timetracker && $timetracker->isEnabled() ? $this->miniTimetracker() : '')
             . '<aside class="ic-panel" id="ic-panel" aria-label="' . rex_escape(rex_i18n::rawMsg('info_center_title')) . '" data-open="false">'
             . $this->header($user, $subject, $frontend, null !== $timetracker && $timetracker->isEnabled(), $prefs)
             . $this->actionBar($actions)
@@ -414,6 +417,21 @@ class InfoCenter
     }
 
     /**
+     * Kleine Anzeige der laufenden Zeiterfassung unter dem Griff (nur bei geschlossenem Info Center).
+     */
+    private function miniTimetracker(): string
+    {
+        $btn = static fn (string $cmd, string $icon, string $label): string => '<button type="button" class="ic-mini__btn" data-tt="' . $cmd . '" title="' . rex_escape($label) . '" aria-label="' . rex_escape($label) . '">' . Icon::get($icon) . '</button>';
+
+        return '<div class="ic-mini" data-ic-mini role="group" aria-label="' . rex_escape(rex_i18n::rawMsg('info_center_timetracker_title')) . '" hidden>'
+            . '<button type="button" class="ic-mini__time" data-ic-cmd="toggle" title="' . rex_escape(rex_i18n::rawMsg('info_center_toggle')) . '"><span class="ic-mini__dot" aria-hidden="true"></span><span data-tt-time>00:00:00</span></button>'
+            . $btn('start', 'play', rex_i18n::rawMsg('info_center_tt_start'))
+            . $btn('pause', 'pause', rex_i18n::rawMsg('info_center_tt_pause'))
+            . $btn('stop', 'stop', rex_i18n::rawMsg('info_center_tt_stop'))
+            . '</div>';
+    }
+
+    /**
      * @param array{type: string, title: string, meta: string, online: ?bool} $subject
      * @param array{theme: string, timetracker: bool, tab: string} $prefs
      */
@@ -489,7 +507,29 @@ class InfoCenter
             return $article->getUrl();
         }
 
-        return rex_url::frontendController();
+        // Strukturseite einer Kategorie: deren Startartikel
+        $categoryId = rex_request('category_id', 'int', 0);
+        if ($categoryId > 0 && str_starts_with((string) rex_be_controller::getCurrentPage(), 'structure')) {
+            $category = rex_category::get($categoryId, rex_clang::getCurrentId());
+            if ($category && $category->getStartArticle()) {
+                return $category->getUrl();
+            }
+        }
+
+        // Sonst Startseite der aktuellen Domain (YRewrite) bzw. der Website. Nicht index.php:
+        // mit YRewrite ist /index.php keine gültige Adresse (404).
+        if (rex_addon::get('yrewrite')->isAvailable()) {
+            $domain = \rex_yrewrite::getCurrentDomain() ?? \rex_yrewrite::getDefaultDomain();
+            if ($domain instanceof \rex_yrewrite_domain && '' !== $domain->getHost() && 'default' !== $domain->getName()) {
+                return $domain->getUrl();
+            }
+        }
+        $start = rex_article::getSiteStart();
+        if ($start) {
+            return $start->getUrl();
+        }
+
+        return rex_url::frontend();
     }
 
     /**

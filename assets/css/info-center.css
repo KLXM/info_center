@@ -170,6 +170,35 @@
 .ic[data-side="left"] .ic-launcher { right: auto; left: 0; border-radius: 0 10px 10px 0; }
 .ic.is-open .ic-launcher { opacity: 0; pointer-events: none; }
 
+/* Mini-Zeiterfassung unter dem Griff (nur bei laufender/pausierter Uhr und geschlossenem Info Center) */
+.ic-mini {
+    position: fixed; z-index: 2147482000; top: 50%; right: 0; margin-top: 30px;
+    display: flex; align-items: center; gap: 2px;
+    padding: 3px 4px 3px 6px;
+    border-radius: 10px 0 0 10px;
+    background: var(--ic-head); color: var(--ic-head-text);
+    box-shadow: 0 2px 10px rgba(20, 30, 45, .25);
+    font: 600 12px/1 var(--ic-font, system-ui, sans-serif);
+}
+.ic-mini[hidden] { display: none; }
+.ic[data-side="left"] .ic-mini { right: auto; left: 0; padding: 3px 6px 3px 4px; border-radius: 0 10px 10px 0; }
+.ic-mini__time {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 26px; padding: 0 6px; border-radius: 6px;
+    color: inherit !important; font: inherit; font-variant-numeric: tabular-nums;
+}
+.ic-mini__time:hover, .ic-mini__btn:hover { background: var(--ic-head-hover) !important; }
+.ic-mini__dot { width: 7px; height: 7px; border-radius: 50%; background: #f5b041; }
+.ic-mini.is-running .ic-mini__dot { background: #6fcf97; animation: ic-pulse 1.6s ease-in-out infinite; }
+.ic-mini__btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px; border-radius: 6px; color: inherit !important;
+}
+.ic-mini__btn[hidden] { display: none; }
+.ic-mini__btn .ic-icon { width: 14px; height: 14px; }
+@keyframes ic-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .ic-mini.is-running .ic-mini__dot { animation: none; } }
+
 /* ---------------------------------------------------------------------------------------------------------
    Panel
    --------------------------------------------------------------------------------------------------------- */

@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.0.0-beta3] - unveröffentlicht
+
+### Added
+- **Mini-Zeiterfassung:** Läuft oder pausiert die Zeiterfassung und ist das Info Center geschlossen, zeigt eine kleine
+  Leiste unter dem Griff die Zeit mit Pause/Weiter und Beenden; ein Klick auf die Zeit öffnet das Info Center.
+
+### Fixed
+- „Website öffnen“ im Backend führte ohne geöffneten Artikel (Struktur-Startseite, andere AddOns) auf `/index.php`
+  und damit mit YRewrite auf eine 404-Seite. Jetzt: Artikel, sonst Kategorie der Strukturansicht, sonst Startseite
+  der aktuellen Domain.
+- Ein Klick neben das Info Center schließt es wieder (nicht beim Anpassen und nicht in Dialogen, die aus dem
+  Info Center geöffnet wurden).
+
 ## [3.0.0-beta2] - 2026-12-24
 
 ### Fixed
