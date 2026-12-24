@@ -434,18 +434,19 @@ class InfoCenter
         $tooltip = trim($title . ('' !== $subject['meta'] ? ' · ' . $subject['meta'] : ''));
 
         return '<header class="ic-head">'
+            . '<div class="ic-head__bar">'
             . '<div class="ic-head__title" data-ic-subject title="' . rex_escape($tooltip) . '">' . $status
             . '<span class="ic-head__label">' . rex_escape(rex_i18n::rawMsg($frontend ? 'info_center_context_frontend' : 'info_center_context_backend')) . '</span></div>'
-            . '<div class="ic-seg" role="tablist" aria-label="' . rex_escape(rex_i18n::rawMsg('info_center_view')) . '">'
+            . '<div class="ic-head__tools">' . $tools . '</div></div>'
+            . '<div class="ic-pill" role="tablist" aria-label="' . rex_escape(rex_i18n::rawMsg('info_center_view')) . '">'
             . $this->tab('widgets', 'widgets', rex_i18n::rawMsg('info_center_widgets_tab'), $prefs['tab'])
             . $this->tab('structure', 'tree', rex_i18n::rawMsg('info_center_structure_title'), $prefs['tab'])
-            . '</div>'
-            . '<div class="ic-head__tools">' . $tools . '</div></header>';
+            . '</div></header>';
     }
 
     private function tab(string $tab, string $icon, string $label, string $current): string
     {
-        return '<button type="button" role="tab" class="ic-seg__btn" data-ic-tab="' . $tab . '" aria-selected="' . ($tab === $current ? 'true' : 'false') . '" title="' . rex_escape($label) . '" aria-label="' . rex_escape($label) . '">' . Icon::get($icon) . '</button>';
+        return '<button type="button" role="tab" class="ic-pill__btn" data-ic-tab="' . $tab . '" aria-selected="' . ($tab === $current ? 'true' : 'false') . '">' . Icon::get($icon) . '<span>' . rex_escape($label) . '</span></button>';
     }
 
     private function tool(string $icon, string $cmd, string $label, string $kbd = '', string $extra = ''): string

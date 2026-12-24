@@ -194,19 +194,24 @@
 
 /* Kopfzeile */
 .ic-head {
-    display: flex; align-items: center; gap: 8px;
-    padding: 8px 8px 8px 14px; min-height: 48px;
+    display: flex; flex-direction: column; gap: 8px;
+    padding: 8px 8px 12px 14px;
     background: var(--ic-head); color: var(--ic-head-text);
 }
-.ic-head__title { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; }
+.ic-head__bar { display: flex; align-items: center; gap: 8px; min-height: 34px; }
+.ic-pill { margin-right: 6px; }
+.ic-head__title { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; }
 .ic-head__label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* Umschalter Widgets/Struktur in der Kopfleiste */
-.ic-seg { display: inline-flex; flex: none; gap: 2px; padding: 2px; margin-right: auto; border-radius: 8px; background: rgba(255, 255, 255, .08); }
-.ic-seg__btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 28px; border-radius: 6px; color: var(--ic-head-muted) !important; }
-.ic-seg__btn:hover { color: var(--ic-head-text) !important; background: var(--ic-head-hover); }
-.ic-seg__btn[aria-selected="true"] { background: rgba(255, 255, 255, .2); color: #fff !important; }
-.ic-seg__btn .ic-icon { width: 16px; height: 16px; }
-.ic[data-width="s"] .ic-head__label { display: none; }
+/* Umschalter Widgets/Struktur als Pill unter dem Titel */
+.ic-pill { position: relative; display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, .1); }
+.ic-pill__btn {
+    flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 30px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+    color: var(--ic-head-muted) !important; transition: background .15s, color .15s;
+}
+.ic-pill__btn:hover { color: var(--ic-head-text) !important; }
+.ic-pill__btn[aria-selected="true"] { background: #fff; color: var(--ic-head) !important; box-shadow: 0 1px 2px rgba(0, 0, 0, .2); }
+.ic-pill__btn .ic-icon { width: 15px; height: 15px; }
 .ic-customize__foot { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; margin-top: 10px; }
 .ic-customize__foot .ic-btn--primary { margin-left: auto; }
 .ic-head__label { color: var(--ic-head-muted); font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
