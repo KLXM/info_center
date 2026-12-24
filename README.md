@@ -4,6 +4,8 @@ Seitenleiste für REDAXO 5 – im Backend und für angemeldete Redakteure auch a
 Sie zeigt, was auf der aktuellen Seite zu tun ist, findet alles im System und lässt sich von jedem Benutzer
 selbst zusammenstellen.
 
+![Info Center auf der Website: oben „Artikel bearbeiten“, darunter Suche und Widgets](https://raw.githubusercontent.com/KLXM/info_center/assets/screenshots/frontend.png)
+
 ## Auf einen Blick
 
 - **Aktionen zuerst:** Ganz oben steht, was gerade Sinn ergibt – auf der Website „Datensatz bearbeiten“
@@ -19,6 +21,22 @@ selbst zusammenstellen.
 - **Unabhängig vom Layout:** Das Info Center liegt im Shadow DOM. Styles der Website oder des Backends wirken
   nicht hinein, seine Styles nicht hinaus.
 - **Hell, dunkel oder automatisch**, ohne Glaseffekte; Tastaturkürzel für alles Wichtige.
+
+## Aufbau
+
+Die Kopfzeile trägt nur Symbole: Zeiterfassung, Darstellung, Anpassen, Wechsel ins Backend bzw. zur Website und
+Schließen. Darunter schaltet ein Umschalter zwischen **Widgets** und **Struktur**. Im Reiter Struktur ersetzt der
+Filter das Suchfeld und bleibt beim Scrollen oben; die Befehlspalette (⌘K) ist weiterhin erreichbar.
+
+![Struktur-Reiter, Anpassen, eingeblendete Zeiterfassung und dunkle Darstellung](https://raw.githubusercontent.com/KLXM/info_center/assets/screenshots/panel-views.png)
+
+Von links: Struktur mit Filter und Sprachwahl · Anpassen mit Breite, Darstellung, Seite und Widgets zum Ziehen ·
+Zeiterfassung, über das Uhr-Symbol eingeblendet · dunkle Darstellung.
+
+Im Backend zeigt das Info Center „Ansehen“ für den Artikel oder Datensatz, der gerade bearbeitet wird. Auf der
+Strukturseite selbst gibt es keine Aktionsleiste.
+
+![Info Center im Backend, dunkle Darstellung](https://raw.githubusercontent.com/KLXM/info_center/assets/screenshots/backend-dark.png)
 
 ## Voraussetzungen
 
@@ -37,6 +55,8 @@ Alle Inhalte prüfen zusätzlich die Rechte des jeweiligen Bereichs (Struktur, K
 YForm-Tabellen, Benutzerverwaltung). Den Widget-Builder nutzen nur Admins.
 
 ## Bedienung
+
+![Suche: Treffer aus Struktur, Backend-Seiten, Medien sowie Modulen und Templates](https://raw.githubusercontent.com/KLXM/info_center/assets/screenshots/search.png)
 
 | Taste | Wirkung |
 |---|---|

@@ -17,6 +17,9 @@ Neu geschriebene Oberfläche. Einstellungen, Widget-Reihenfolge und eigene Widge
   Darstellung wählen. Gespeichert je Benutzer.
 - **Struktur-Baum** als eigener Reiter: lädt beim Aufklappen, Filter mit Pfad, Sprachwahl, Tastatursteuerung,
   Mountpoints und Rechte werden berücksichtigt.
+- **Kopfzeile mit Symbolen** (Zeiterfassung, Darstellung, Anpassen, Backend bzw. Website, Schließen) und einem
+  Umschalter zwischen Widgets und Struktur. Im Reiter Struktur ersetzt der Filter das Suchfeld und bleibt beim
+  Scrollen oben.
 - **Zeiterfassung nur bei Bedarf:** über das Uhr-Symbol in der Kopfzeile (Alt+T) ein- und ausblenden.
 - Hell, dunkel oder automatisch (Alt+D), Tastaturkürzel-Übersicht mit `?`.
 - Bausteine für Widgets (`KLXM\InfoCenter\Ui`), eigene Symbole (`KLXM\InfoCenter\Icon`), Script-Schnittstelle
@@ -32,6 +35,8 @@ Neu geschriebene Oberfläche. Einstellungen, Widget-Reihenfolge und eigene Widge
 - Artikel-Widget zeigt auf der Website Angaben zur aktuellen Seite; Upkeep-Widget zeigt die tatsächlichen
   Einstellungen von upkeep; Performance-Widget misst die aktuelle Seite.
 - Einstellungsseite nur noch für globale Vorgaben; persönliche Einstellungen im Info Center unter „Anpassen“.
+- Im Backend erscheint „Ansehen“ nur beim Bearbeiten eines Artikels oder Datensatzes, nicht auf der Strukturseite.
+- README mit Screenshots.
 - Schnittstellen neu gebaut: einheitliche Rechteprüfung, Änderungen nur per POST mit CSRF-Token,
   Widget-Builder speichert, klont und löscht per Formular mit Token und prüft die Eingaben.
 - Texte vollständig auf Deutsch und Englisch.
