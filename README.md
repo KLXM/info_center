@@ -16,7 +16,8 @@ selbst zusammenstellen.
   Werkzeuge und Befehle.
 - **Selbst zusammenstellen** („Anpassen“): Widgets ziehen, ausblenden, wieder hinzufügen; Breite, Seite und
   Darstellung wählen. Gespeichert je Benutzer.
-- **Struktur-Baum** mit Filter, Sprachwahl und Tastatursteuerung – lädt erst beim Aufklappen.
+- **Struktur-Baum** mit Filter, Sprachwahl und Tastatursteuerung – lädt erst beim Aufklappen. Bei mehreren
+  YRewrite-Domains lässt er sich auf eine Domain beschränken; auf Wunsch folgt er der Domain der aktuellen Seite.
 - **Zeiterfassung** nur bei Bedarf: über das Uhr-Symbol in der Kopfzeile ein- und ausblenden.
 - **Unabhängig vom Layout:** Das Info Center liegt im Shadow DOM. Styles der Website oder des Backends wirken
   nicht hinein, seine Styles nicht hinaus.

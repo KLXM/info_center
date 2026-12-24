@@ -80,7 +80,7 @@ class rex_api_info_center_tree extends rex_api_info_center_base
         $user = $this->user();
         $this->releaseSession();
 
-        $tree = new Tree($user, rex_request('clang', 'int', 0));
+        $tree = new Tree($user, rex_request('clang', 'int', 0), rex_request('domain', 'int', 0));
         if ('' !== rex_request('path', 'string', '')) {
             $this->send(['success' => true, 'path' => $tree->path(rex_request('path', 'int', 0))]);
         }
@@ -139,7 +139,7 @@ class rex_api_info_center_context extends rex_api_info_center_base
             'success' => true,
             'actions' => array_map(ContextActions::normalize(...), $context->getActions()),
             'subject' => $context->getSubject(),
-            'article' => $article ? ['id' => $article->getId(), 'clang' => $article->getClangId(), 'category' => $article->getCategoryId()] : null,
+            'article' => InfoCenter::articleData($article),
         ]);
     }
 }

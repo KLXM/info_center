@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.0.3] - 2026-12-25
+
+### Added
+- **Domain-Filter im Struktur-Reiter** (bei mehreren YRewrite-Domains, wie bis Version 2.6): Auswahl „Alle Domains“
+  oder eine Domain über dem Filter. Der Schalter daneben lässt den Baum automatisch der Domain der aktuellen Seite
+  folgen, auch beim Seitenwechsel ohne Neuladen. Auswahl und Schalter werden je Benutzer gespeichert, der Filter
+  sucht nur in der gewählten Domain.
+
+### Changed
+- Das Panel wirft einen weichen, mehrschichtigen Schatten zur Seite (hell und dunkel, links wie rechts).
+
+### Fixed
+- Heller Strich am Rand der dunklen Kopfzeile entfernt.
+
 ## [3.0.2] - 2026-12-24
 
 ### Fixed

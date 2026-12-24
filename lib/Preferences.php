@@ -11,12 +11,12 @@ use function is_string;
 
 /**
  * Persönliche Einstellungen je Backend-Benutzer: Reihenfolge, ausgeblendete und zugeklappte Widgets,
- * Darstellung (Hell/Dunkel, Breite, Seite) und ob der Timetracker eingeblendet ist.
+ * Darstellung (Hell/Dunkel, Breite, Seite), ob der Timetracker eingeblendet ist und der Domain-Filter im Struktur-Reiter.
  *
  * Gespeichert in rex_config (info_center / prefs_user_<id>). Ältere Einstellungen (widget_order_user_<id>,
  * widgets_user_<id>, ui_settings_user_<id>) werden beim ersten Lesen übernommen.
  *
- * @phpstan-type Prefs array{order: list<string>, hidden: list<string>, collapsed: list<string>, theme: string, width: string, side: string, timetracker: bool, tab: string}
+ * @phpstan-type Prefs array{order: list<string>, hidden: list<string>, collapsed: list<string>, theme: string, width: string, side: string, timetracker: bool, tab: string, domain: int, domain_auto: bool}
  */
 final class Preferences
 {
@@ -43,6 +43,8 @@ final class Preferences
             'side' => in_array($addon->getConfig('position'), self::SIDES, true) ? (string) $addon->getConfig('position') : 'right',
             'timetracker' => false,
             'tab' => 'widgets',
+            'domain' => 0,
+            'domain_auto' => true,
         ];
         if (!$user) {
             return $defaults;
@@ -97,6 +99,12 @@ final class Preferences
         }
         if (isset($values['timetracker'])) {
             $prefs['timetracker'] = (bool) $values['timetracker'];
+        }
+        if (isset($values['domain']) && is_numeric($values['domain'])) {
+            $prefs['domain'] = max(0, (int) $values['domain']);
+        }
+        if (isset($values['domain_auto'])) {
+            $prefs['domain_auto'] = (bool) $values['domain_auto'];
         }
 
         return $prefs;
