@@ -334,11 +334,6 @@ class InfoCenter
             . $this->header($user, $subject, $frontend, null !== $timetracker && $timetracker->isEnabled(), $prefs)
             . $this->actionBar($actions)
             . '<div class="ic-searchbar"><button type="button" class="ic-searchbar__btn" data-ic-cmd="search">' . Icon::get('search') . '<span>' . rex_escape(rex_i18n::rawMsg('info_center_js_search_placeholder') . ' …') . '</span><kbd data-ic-kbd="mod+k"></kbd></button></div>'
-            . '<nav class="ic-tabs" role="tablist">'
-            . '<button type="button" role="tab" class="ic-tab" data-ic-tab="widgets" aria-selected="' . ('widgets' === $prefs['tab'] ? 'true' : 'false') . '">' . Icon::get('widgets') . '<span>' . rex_escape(rex_i18n::rawMsg('info_center_widgets_tab')) . '</span></button>'
-            . '<button type="button" role="tab" class="ic-tab" data-ic-tab="structure" aria-selected="' . ('structure' === $prefs['tab'] ? 'true' : 'false') . '">' . Icon::get('tree') . '<span>' . rex_escape(rex_i18n::rawMsg('info_center_structure_title')) . '</span></button>'
-            . '<button type="button" class="ic-tabs__edit" data-ic-cmd="customize" title="' . rex_escape(rex_i18n::rawMsg('info_center_customize')) . '">' . rex_escape(rex_i18n::rawMsg('info_center_customize_short')) . '</button>'
-            . '</nav>'
             . '<div class="ic-body">'
             . '<section class="ic-pane" data-ic-pane="widgets" role="tabpanel"' . ('widgets' === $prefs['tab'] ? '' : ' hidden') . '>'
             . $timetrackerHtml
@@ -428,12 +423,9 @@ class InfoCenter
             $tools .= $this->tool('timer', 'timetracker', rex_i18n::rawMsg('info_center_timetracker_toggle'), 'alt+t', ' aria-pressed="' . ($prefs['timetracker'] ? 'true' : 'false') . '"');
         }
         $tools .= $this->tool('contrast', 'theme', rex_i18n::rawMsg('info_center_theme_toggle'), 'alt+d');
-        $tools .= $this->tool('keyboard', 'help', rex_i18n::rawMsg('info_center_shortcuts'), '?');
-        if ($user->isAdmin() || $user->hasPerm('info_center[config]')) {
-            $tools .= '<a class="ic-tool" href="' . rex_escape(self::backendUrl(['page' => 'info_center/config'])) . '" title="' . rex_escape(rex_i18n::rawMsg('info_center_settings')) . '">' . Icon::get('settings') . '</a>';
-        }
+        $tools .= $this->tool('sliders', 'customize', rex_i18n::rawMsg('info_center_customize'), 'alt+b', ' aria-pressed="false"');
         if ($frontend) {
-            $tools .= '<a class="ic-tool" href="' . rex_escape(self::backendUrl()) . '" title="' . rex_escape(rex_i18n::rawMsg('info_center_goto_backend')) . '">' . Icon::get('dashboard') . '</a>';
+            $tools .= '<a class="ic-tool" href="' . rex_escape(self::backendUrl()) . '" title="' . rex_escape(rex_i18n::rawMsg('info_center_goto_backend')) . '">' . Icon::get('backend') . '</a>';
         } else {
             $tools .= '<a class="ic-tool" href="' . rex_escape(self::absoluteFrontend()) . '" target="_blank" rel="noopener" title="' . rex_escape(rex_i18n::rawMsg('info_center_goto_frontend')) . '">' . Icon::get('globe') . '</a>';
         }
@@ -444,7 +436,16 @@ class InfoCenter
         return '<header class="ic-head">'
             . '<div class="ic-head__title" data-ic-subject title="' . rex_escape($tooltip) . '">' . $status
             . '<span class="ic-head__label">' . rex_escape(rex_i18n::rawMsg($frontend ? 'info_center_context_frontend' : 'info_center_context_backend')) . '</span></div>'
+            . '<div class="ic-seg" role="tablist" aria-label="' . rex_escape(rex_i18n::rawMsg('info_center_view')) . '">'
+            . $this->tab('widgets', 'widgets', rex_i18n::rawMsg('info_center_widgets_tab'), $prefs['tab'])
+            . $this->tab('structure', 'tree', rex_i18n::rawMsg('info_center_structure_title'), $prefs['tab'])
+            . '</div>'
             . '<div class="ic-head__tools">' . $tools . '</div></header>';
+    }
+
+    private function tab(string $tab, string $icon, string $label, string $current): string
+    {
+        return '<button type="button" role="tab" class="ic-seg__btn" data-ic-tab="' . $tab . '" aria-selected="' . ($tab === $current ? 'true' : 'false') . '" title="' . rex_escape($label) . '" aria-label="' . rex_escape($label) . '">' . Icon::get($icon) . '</button>';
     }
 
     private function tool(string $icon, string $cmd, string $label, string $kbd = '', string $extra = ''): string
@@ -522,6 +523,7 @@ class InfoCenter
             'links' => [
                 'backend' => self::backendUrl(),
                 'frontend' => self::absolute(rex_url::frontendController()),
+                'settings' => $user->isAdmin() || $user->hasPerm('info_center[config]') ? self::backendUrl(['page' => 'info_center/config']) : '',
             ],
             'icons' => Icon::all(),
             'i18n' => self::i18n(),
@@ -551,7 +553,7 @@ class InfoCenter
             'theme_auto', 'theme_light', 'theme_dark', 'width', 'tree_loading', 'tree_empty', 'tree_filter', 'timetracker_on', 'timetracker_off',
             'cmd_clearcache', 'cmd_clearcache_done', 'cmd_users', 'cmd_mediasize', 'cmd_log', 'cmd_password', 'cmd_timestamp', 'cmd_blindtext',
             'cmd_calc', 'cmd_px', 'cmd_docs', 'cmd_url', 'cmd_new_article', 'cmd_upload', 'cmd_run', 'cmd_user_create', 'cmd_user_disable',
-            'cmd_user_enable', 'cmd_passwd', 'cmd_copy_hint', 'cmd_confirm', 'cmd_back', 'actions_more', 'customize_short', 'side', 'title', 'theme',
+            'cmd_user_enable', 'cmd_passwd', 'cmd_copy_hint', 'cmd_confirm', 'cmd_back', 'actions_more', 'customize_short', 'side', 'title', 'theme', 'settings',
             'tt_ready', 'tt_running', 'tt_paused',
         ];
         $texts = [];

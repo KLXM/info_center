@@ -434,3 +434,5 @@ info_center_tt_stop = Stop
 info_center_js_tt_ready = Ready
 info_center_js_tt_running = Running
 info_center_js_tt_paused = Paused
+info_center_view = View
+info_center_js_settings = Settings

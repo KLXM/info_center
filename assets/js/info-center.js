@@ -295,7 +295,8 @@
         this.prefs.tab = tab;
         this.root.querySelectorAll('[data-ic-tab]').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-ic-tab') === tab ? 'true' : 'false'); });
         this.root.querySelectorAll('[data-ic-pane]').forEach(function (p) { p.hidden = p.getAttribute('data-ic-pane') !== tab; });
-        this.root.querySelector('.ic-tabs__edit').hidden = tab !== 'widgets';
+        // Struktur-Ansicht beendet das Anpassen
+        if (tab !== 'widgets' && this.editing) { this.endCustomize(); }
         if (tab === 'structure') { this.loadTree(); }
         this.savePrefs();
     };
@@ -550,8 +551,7 @@
         this.showTab('widgets');
         this.editing = true;
         this.ic.classList.add('is-editing');
-        var btn = this.root.querySelector('.ic-tabs__edit');
-        btn.textContent = this.t.customize_done;
+        this.root.querySelectorAll('.ic-head [data-ic-cmd="customize"]').forEach(function (b) { b.setAttribute('aria-pressed', 'true'); });
 
         var pane = this.root.querySelector('[data-ic-pane="widgets"]');
         var bar = document.createElement('div');
@@ -569,7 +569,7 @@
     App.prototype.endCustomize = function () {
         this.editing = false;
         this.ic.classList.remove('is-editing');
-        this.root.querySelector('.ic-tabs__edit').textContent = this.t.customize_short || this.t.customize;
+        this.root.querySelectorAll('.ic-head [data-ic-cmd="customize"]').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
         var bar = this.root.querySelector('[data-ic-customize]');
         if (bar) { bar.remove(); }
         this.root.querySelectorAll('.ic-remove, .ic-grip').forEach(function (el) { el.remove(); });
@@ -593,7 +593,12 @@
             '<div class="ic-customize__row"><span>' + esc(this.t.width) + '</span>' + seg('width', p.width, [['s', 'S'], ['m', 'M'], ['l', 'L'], ['xl', 'XL']]) + '</div>' +
             '<div class="ic-customize__row"><span>' + esc(this.t.theme) + '</span>' + seg('theme-set', p.theme, [['auto', this.t.theme_auto], ['light', this.t.theme_light], ['dark', this.t.theme_dark]]) + '</div>' +
             '<div class="ic-customize__row"><span>' + esc(this.t.side || 'Seite') + '</span>' + seg('side', p.side, [['left', '←'], ['right', '→']]) + '</div>' +
-            '<p class="ic-hint">' + esc(this.t.customize_drag) + '</p>';
+            '<p class="ic-hint">' + esc(this.t.customize_drag) + '</p>' +
+            '<div class="ic-customize__foot">' +
+            '<button type="button" class="ic-btn ic-btn--ghost" data-ic-cmd="help">' + this.icon('keyboard') + '<span>' + esc(this.t.shortcuts) + '</span></button>' +
+            (this.cfg.links.settings ? '<a class="ic-btn ic-btn--ghost" href="' + esc(this.cfg.links.settings) + '">' + this.icon('wrench') + '<span>' + esc(this.t.settings) + '</span></a>' : '') +
+            '<button type="button" class="ic-btn ic-btn--primary" data-ic-cmd="customize">' + this.icon('check') + '<span>' + esc(this.t.customize_done) + '</span></button>' +
+            '</div>';
     };
 
     /** Widgets in der Anzeige: <section> im Shadow DOM und <slot> für ältere Widgets */
