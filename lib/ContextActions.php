@@ -101,9 +101,6 @@ final class ContextActions
                 'edit',
                 null === $record,
             );
-            if (rex_addon::get('metainfo')->isAvailable()) {
-                $this->add('metainfo', rex_i18n::rawMsg('info_center_action_metainfo'), InfoCenter::backendUrl(['page' => 'content/edit', 'article_id' => $article->getId(), 'category_id' => $article->getCategoryId(), 'clang' => $article->getClangId(), 'mode' => 'edit', 'ic_focus' => 'metainfo']), 'info', false);
-            }
             $this->add('structure', rex_i18n::rawMsg('info_center_action_structure'), InfoCenter::backendUrl(['page' => 'structure', 'category_id' => $article->getCategoryId(), 'clang' => $article->getClangId()]), 'tree', false);
         }
 

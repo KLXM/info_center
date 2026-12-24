@@ -294,7 +294,6 @@ info_center_on = on
 info_center_off = off
 info_center_action_edit_article = Edit article
 info_center_action_edit_record = Edit record
-info_center_action_metainfo = Metadata
 info_center_action_open_table = Open table
 info_center_action_structure = Structure
 info_center_action_view = View
