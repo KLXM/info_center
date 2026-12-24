@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.0.0-beta2] - unveröffentlicht
+## [3.0.0-beta2] - 2026-12-24
 
 ### Fixed
 - Ältere Widgets anderer AddOns (noch nicht auf Version 3 umgestellt) übernehmen nicht mehr Überschriften und
