@@ -286,7 +286,6 @@ info_center_on = an
 info_center_off = aus
 info_center_action_edit_article = Artikel bearbeiten
 info_center_action_edit_record = Datensatz bearbeiten
-info_center_action_metainfo = Metadaten
 info_center_action_open_table = Tabelle öffnen
 info_center_action_structure = Struktur
 info_center_action_view = Ansehen

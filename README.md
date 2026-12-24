@@ -9,7 +9,7 @@ selbst zusammenstellen.
 ## Auf einen Blick
 
 - **Aktionen zuerst:** Ganz oben steht, was gerade Sinn ergibt – auf der Website „Datensatz bearbeiten“
-  (Seiten des url-AddOns) oder „Artikel bearbeiten“, dazu Metadaten, Struktur und Tabelle. Im Backend
+  (Seiten des url-AddOns) oder „Artikel bearbeiten“, dazu Struktur und Tabelle. Im Backend
   „Ansehen“ für den Artikel oder Datensatz, der gerade bearbeitet wird.
 - **Suche wie eine Befehlspalette** (⌘K / Strg+K): Struktur, Medien, YForm-Datensätze, Backend-Seiten,
   Module, Templates und Benutzer – immer nur, was der Benutzer sehen darf. Favoriten, zuletzt Geöffnetes,

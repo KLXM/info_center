@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.0.0-beta5] - 2026-12-24
+
+### Removed
+- Knopf „Metadaten“ in der Aktionsleiste. Die Metadaten stehen in der Artikelbearbeitung, die „Artikel bearbeiten“
+  ohnehin öffnet.
+
 ## [3.0.0-beta4] - 2026-12-24
 
 ### Fixed
