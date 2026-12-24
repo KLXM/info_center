@@ -1,0 +1,88 @@
+/*
+ * Info Center – ältere Widgets anderer AddOns (nicht isoliert).
+ *
+ * Diese Widgets liegen im normalen DOM der Seite und werden über einen Slot im Info Center angezeigt.
+ * Den Rahmen setzt das Info Center per ::slotted(); hier bekommen Kopf, Titel und Inhalt dieselben Maße wie
+ * isolierte Widgets, damit Überschriften und Abstände der Website oder des Backends nicht durchschlagen.
+ * Farben und Schrift erben die Widgets vom Info Center (CSS-Variablen --ic-*).
+ */
+
+info-center > .info-center-legacy {
+    color: var(--ic-text);
+    font-size: 13px;
+    line-height: 1.45;
+    text-align: left;
+}
+
+info-center > .info-center-legacy > .ic-widget {
+    display: block;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+}
+
+info-center > .info-center-legacy .ic-widget__head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    margin: 0;
+    padding: 6px 6px 6px 12px;
+    border: 0;
+    background: none;
+}
+
+info-center > .info-center-legacy .ic-widget__icon:empty { display: none; }
+
+info-center > .info-center-legacy .ic-widget__title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: var(--ic-text);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+info-center > .info-center-legacy .ic-widget__tools { display: flex; gap: 2px; }
+
+info-center > .info-center-legacy .ic-widget__tool {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: none;
+    color: var(--ic-muted);
+    cursor: pointer;
+    box-shadow: none;
+}
+
+info-center > .info-center-legacy .ic-widget__tool:hover { background: var(--ic-hover); color: var(--ic-text); }
+info-center > .info-center-legacy .ic-widget__tool:focus-visible { outline: none; box-shadow: var(--ic-focus); }
+
+info-center > .info-center-legacy .ic-widget__tool .ic-icon {
+    display: block;
+    width: 15px;
+    height: 15px;
+    transition: transform .15s ease;
+}
+
+info-center > .info-center-legacy .ic-widget.is-collapsed .ic-widget__tool[data-ic-collapse] .ic-icon { transform: rotate(-90deg); }
+
+info-center > .info-center-legacy .ic-widget__body { padding: 0 12px 12px; }
+info-center > .info-center-legacy .ic-widget.is-collapsed .ic-widget__body { display: none; }

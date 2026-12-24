@@ -277,6 +277,7 @@ class InfoCenter
         // Widgets rendern: isolierte im Shadow DOM, ältere im Light DOM (Slot)
         $shadowWidgets = '';
         $lightWidgets = '';
+        $hasLegacy = false;
         $gallery = [];
         $stylesheets = $this->stylesheets;
         $scripts = $this->scripts;
@@ -289,6 +290,7 @@ class InfoCenter
             $meta['hidden'] = $hidden;
             $gallery[] = $meta;
 
+            $hasLegacy = $hasLegacy || (!$isolated && !$lazy);
             if ($widget instanceof AbstractWidget) {
                 $stylesheets = array_merge($stylesheets, $widget->getStylesheets());
                 $scripts = array_merge($scripts, $widget->getScripts());
@@ -350,7 +352,9 @@ class InfoCenter
             . $lightWidgets
             . '</info-center>';
 
-        $tags = '<script src="' . rex_escape(self::asset('js/info-center.js')) . '" defer></script>';
+        // Ältere Widgets im normalen DOM: Kopf und Abstände wie bei isolierten Widgets
+        $tags = $hasLegacy ? '<link rel="stylesheet" href="' . rex_escape(self::asset('css/info-center-legacy.css')) . '">' : '';
+        $tags .= '<script src="' . rex_escape(self::asset('js/info-center.js')) . '" defer></script>';
         foreach (array_unique($scripts) as $url) {
             $tags .= '<script src="' . rex_escape(self::absolute($url)) . '" defer></script>';
         }

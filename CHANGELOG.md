@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.0-beta2] - unveröffentlicht
+
+### Fixed
+- Ältere Widgets anderer AddOns (noch nicht auf Version 3 umgestellt) übernehmen nicht mehr Überschriften und
+  Abstände der Website oder des Backends: Kopf, Titel und Inhalt sehen aus wie bei den übrigen Widgets, sie
+  lassen sich zuklappen und folgen der dunklen Darstellung.
+
 ## [3.0.0-beta1] - 2026-12-24
 
 Neu geschriebene Oberfläche. Einstellungen, Widget-Reihenfolge und eigene Widgets aus Version 2 werden übernommen.

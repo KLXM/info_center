@@ -483,7 +483,11 @@
 
     App.prototype.decorateLegacy = function () {
         // Ältere Widgets im Light DOM: Rahmen kommt vom Slot, Kopf vom Widget selbst
-        this.host.querySelectorAll(':scope > [slot]').forEach(function (el) { el.classList.add('info-center-legacy'); });
+        var self = this;
+        this.host.querySelectorAll(':scope > [slot]').forEach(function (el) {
+            el.classList.add('info-center-legacy');
+            el.querySelectorAll(':scope > .ic-widget').forEach(function (w) { self.decorateWidget(w); });
+        });
     };
 
     App.prototype.setCollapsed = function (w, collapsed) {
@@ -716,6 +720,7 @@
                 holder.className = 'info-center-legacy';
                 holder.innerHTML = data.html;
                 self.host.appendChild(holder);
+                holder.querySelectorAll(':scope > .ic-widget').forEach(function (w) { self.decorateWidget(w); });
                 var slot = document.createElement('slot');
                 slot.name = 'w-' + id;
                 slot.setAttribute('data-slot-for', id);
