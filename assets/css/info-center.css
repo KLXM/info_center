@@ -458,9 +458,18 @@
    Struktur
    --------------------------------------------------------------------------------------------------------- */
 
-.ic-tree__tools { display: flex; gap: 6px; margin-bottom: 8px; }
-.ic-tree__tools input { flex: 1; }
-.ic-tree__tools select { width: auto; flex: none; }
+.ic-tree__tools {
+    position: sticky; top: -12px; z-index: 2; display: flex; gap: 6px;
+    margin: -12px -14px 8px; padding: 10px 14px; background: var(--ic-bg); border-bottom: 1px solid var(--ic-border);
+}
+.ic .ic-tree__filter { margin: 0; font-size: 13px; font-weight: 400;
+    flex: 1; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px;
+    border: 1px solid var(--ic-border-strong); border-radius: 6px; background: var(--ic-surface); color: var(--ic-muted);
+}
+.ic .ic-tree__filter:focus-within { border-color: var(--ic-text); box-shadow: var(--ic-focus); }
+.ic-tree__filter .ic-icon { flex: none; width: 15px; height: 15px; }
+.ic .ic-tree__filter input { flex: 1; min-width: 0; height: 100%; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; color: var(--ic-text); }
+.ic-tree__tools select { width: auto; flex: none; height: 36px; }
 .ic-tree ul { display: flex; flex-direction: column; }
 .ic-tree ul ul { padding-left: 14px; margin-left: 9px; border-left: 1px solid var(--ic-border); }
 .ic-node { display: flex; align-items: center; gap: 2px; min-height: 30px; border-radius: 5px; }

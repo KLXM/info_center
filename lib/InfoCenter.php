@@ -333,7 +333,7 @@ class InfoCenter
             . '<aside class="ic-panel" id="ic-panel" aria-label="' . rex_escape(rex_i18n::rawMsg('info_center_title')) . '" data-open="false">'
             . $this->header($user, $subject, $frontend, null !== $timetracker && $timetracker->isEnabled(), $prefs)
             . $this->actionBar($actions)
-            . '<div class="ic-searchbar"><button type="button" class="ic-searchbar__btn" data-ic-cmd="search">' . Icon::get('search') . '<span>' . rex_escape(rex_i18n::rawMsg('info_center_js_search_placeholder') . ' …') . '</span><kbd data-ic-kbd="mod+k"></kbd></button></div>'
+            . '<div class="ic-searchbar" data-ic-searchbar' . ('structure' === $prefs['tab'] ? ' hidden' : '') . '><button type="button" class="ic-searchbar__btn" data-ic-cmd="search">' . Icon::get('search') . '<span>' . rex_escape(rex_i18n::rawMsg('info_center_js_search_placeholder') . ' …') . '</span><kbd data-ic-kbd="mod+k"></kbd></button></div>'
             . '<div class="ic-body">'
             . '<section class="ic-pane" data-ic-pane="widgets" role="tabpanel"' . ('widgets' === $prefs['tab'] ? '' : ' hidden') . '>'
             . $timetrackerHtml

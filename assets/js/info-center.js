@@ -295,6 +295,9 @@
         this.prefs.tab = tab;
         this.root.querySelectorAll('[data-ic-tab]').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-ic-tab') === tab ? 'true' : 'false'); });
         this.root.querySelectorAll('[data-ic-pane]').forEach(function (p) { p.hidden = p.getAttribute('data-ic-pane') !== tab; });
+        // In der Struktur ersetzt der Filter das Suchfeld (⌘K öffnet die Suche weiterhin)
+        var searchbar = this.root.querySelector('[data-ic-searchbar]');
+        if (searchbar) { searchbar.hidden = tab === 'structure'; }
         // Struktur-Ansicht beendet das Anpassen
         if (tab !== 'widgets' && this.editing) { this.endCustomize(); }
         if (tab === 'structure') { this.loadTree(); }
@@ -803,7 +806,7 @@
                 return '<option value="' + c.id + '"' + (c.id === self.cfg.clang ? ' selected' : '') + '>' + esc(c.code) + '</option>';
             }).join('') + '</select>';
         }
-        box.innerHTML = '<div class="ic-tree__tools"><input type="search" data-ic-tree-filter placeholder="' + esc(this.t.tree_filter) + '" aria-label="' + esc(this.t.tree_filter) + '">' + clangSelect + '</div><ul data-ic-tree-root role="tree"></ul>';
+        box.innerHTML = '<div class="ic-tree__tools"><label class="ic-tree__filter">' + this.icon('search') + '<input type="search" data-ic-tree-filter placeholder="' + esc(this.t.tree_filter) + '" aria-label="' + esc(this.t.tree_filter) + '"></label>' + clangSelect + '</div><ul data-ic-tree-root role="tree"></ul>';
         this.treeClang = this.cfg.clang;
         var rootList = box.querySelector('[data-ic-tree-root]');
 
