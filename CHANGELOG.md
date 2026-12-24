@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.0.0-beta4] - unveröffentlicht
+## [3.0.0-beta4] - 2026-12-24
 
 ### Fixed
 - „Metadaten“ führte auf die nicht mehr vorhandene Seite `content/metainfo`. Der Knopf öffnet jetzt die
