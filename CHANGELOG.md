@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.0.0-beta3] - unveröffentlicht
+## [3.0.0-beta3] - 2026-12-24
 
 ### Added
 - **Mini-Zeiterfassung:** Läuft oder pausiert die Zeiterfassung und ist das Info Center geschlossen, zeigt eine kleine
