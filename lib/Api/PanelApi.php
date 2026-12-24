@@ -134,10 +134,12 @@ class rex_api_info_center_context extends rex_api_info_center_base
     {
         $user = $this->user();
         $context = new ContextActions($user);
+        $article = InfoCenter::contextArticle();
         $this->send([
             'success' => true,
             'actions' => array_map(ContextActions::normalize(...), $context->getActions()),
             'subject' => $context->getSubject(),
+            'article' => $article ? ['id' => $article->getId(), 'clang' => $article->getClangId(), 'category' => $article->getCategoryId()] : null,
         ]);
     }
 }
