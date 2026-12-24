@@ -935,19 +935,25 @@
         });
     };
 
+    App.prototype.collapseTree = function (keep) {
+        var self = this;
+        this.root.querySelectorAll('[data-ic-tree-root] .ic-node[aria-expanded="true"]').forEach(function (node) {
+            var li = node.parentNode;
+            if (keep.indexOf(li.dataset.id) === -1) { self.toggleNode(li); }
+        });
+    };
+
     App.prototype.expandCurrent = function (collapseOthers) {
         var a = this.cfg.article;
-        if (!a) { return; }
+        // Hauptebene: kein aktueller Artikel, alles zuklappen
+        if (!a) {
+            if (collapseOthers) { this.collapseTree([]); }
+            return;
+        }
         var self = this;
         this.fetchJson(this.cfg.api.tree + '&path=' + a.id + '&clang=' + this.treeClang).then(function (data) {
             var ids = (data && data.path) || [];
-            if (collapseOthers) {
-                var keep = ids.map(String);
-                self.root.querySelectorAll('[data-ic-tree-root] .ic-node[aria-expanded="true"]').forEach(function (node) {
-                    var li = node.parentNode;
-                    if (keep.indexOf(li.dataset.id) === -1) { self.toggleNode(li); }
-                });
-            }
+            if (collapseOthers) { self.collapseTree(ids.map(String)); }
             var chain = Promise.resolve();
             ids.forEach(function (id) {
                 chain = chain.then(function () {

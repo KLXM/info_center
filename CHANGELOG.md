@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.0.2] - 2026-12-24
+
+### Fixed
+- **Struktur-Baum auf der Hauptebene:** Wechselt man zurück auf die Hauptebene, klappt der Baum wieder ganz zu.
+
 ## [3.0.1] - 2026-12-24
 
 ### Fixed
