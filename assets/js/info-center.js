@@ -1632,6 +1632,33 @@
     // Start
     // ------------------------------------------------------------------------------------------------------
 
+    /**
+     * „Metadaten“ aus dem Info Center: Die Metadaten eines Artikels stehen in REDAXO in der Seitenleiste der
+     * Artikelbearbeitung. Mit ic_focus=metainfo dorthin scrollen, den Bereich aufklappen und das erste Feld fokussieren.
+     */
+    function focusMetainfo() {
+        var params;
+        try { params = new URLSearchParams(window.location.search); } catch (e) { return; }
+        if (params.get('ic_focus') !== 'metainfo') { return; }
+        var sidebar = document.getElementById('rex-js-main-sidebar');
+        if (!sidebar) { return; }
+        var icon = sidebar.querySelector('.panel-heading .rex-icon-info');
+        var panel = icon ? icon.closest('.panel') : null;
+        if (!panel) { return; }
+        var collapse = panel.querySelector('.panel-collapse');
+        if (collapse && !collapse.classList.contains('in')) {
+            collapse.classList.add('in');
+            collapse.style.height = '';
+            var toggle = panel.querySelector('[data-toggle="collapse"]');
+            if (toggle) { toggle.classList.remove('collapsed'); toggle.setAttribute('aria-expanded', 'true'); }
+        }
+        window.setTimeout(function () {
+            panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
+            var field = panel.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])');
+            if (field) { field.focus({ preventScroll: true }); }
+        }, 50);
+    }
+
     function boot() {
         var host = document.getElementById('info-center');
         if (!host || app) { return; }
@@ -1650,6 +1677,7 @@
         try { config = JSON.parse(cfgEl.textContent); } catch (e) { return; }
         app = new App(host, root, config);
         IC.app = app;
+        focusMetainfo();
         IC.open = function () { app.open(); };
         IC.close = function () { app.close(); };
         IC.search = function (q) { app.palette(q); };

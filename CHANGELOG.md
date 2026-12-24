@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.0-beta4] - unveröffentlicht
+
+### Fixed
+- „Metadaten“ führte auf die nicht mehr vorhandene Seite `content/metainfo`. Der Knopf öffnet jetzt die
+  Artikelbearbeitung, scrollt zu den Metadaten in der Seitenleiste, klappt sie bei Bedarf auf und setzt den Fokus
+  in das erste Feld.
+
 ## [3.0.0-beta3] - 2026-12-24
 
 ### Added
