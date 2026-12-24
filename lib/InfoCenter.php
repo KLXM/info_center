@@ -411,7 +411,7 @@ class InfoCenter
 
     /**
      * @param array{type: string, title: string, meta: string, online: ?bool} $subject
-     * @param array{theme: string, timetracker: bool} $prefs
+     * @param array{theme: string, timetracker: bool, tab: string} $prefs
      */
     private function header(rex_user $user, array $subject, bool $frontend, bool $timetracker, array $prefs): string
     {
